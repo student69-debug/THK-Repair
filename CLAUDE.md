@@ -102,8 +102,10 @@ Owner: "ทำต่อ" → chose phase 2 (inventory); answers: **materials / s
 themselves** for their own assigned job, **an Excel list of the current stock exists** (to be imported by the storekeeper / admin in the browser,
 never through the chat); then "ทำหน้าเว็บคลังพัสดุต่อเลย". Design: `docs/specs/2026-12-08-thk-inventory-design.md`.
 
-- **Database** `db/migrations/20261208140000_inventory_app.sql` — **NOT applied yet** (tested in a rolled-back transaction on the real project:
-  26 / 26 PASS with `db/tests/inventory_check.sql`; checked afterwards that nothing stayed). Contents:
+- **Database** `db/migrations/20261208140000_inventory_app.sql` — **installed on the real project 8 Dec 2026** (it was found already in place,
+  run from the SQL Editor, so it is not in `supabase_migrations.schema_migrations`; catalog checked = identical to the file). After install
+  `db/tests/inventory_check.sql` (without the migration part) = 26 / 26 PASS rolled back, 0 rows left; security advisors = only the accepted
+  kinds (definer RPCs for authenticated, `private.inv_counters` RLS without policy = no access by design; no new anon function). Contents:
   - role **`storekeeper`** (เจ้าหน้าที่พัสดุ) added to `repair_roles` (check constraint + `repair_set_roles` + Thai label); `private.inv_keeper()` = storekeeper or repair admin.
   - `public.inv_items` (code `<AIR|ELEC|PLUMB|PLACE|GEN>-nnnn` from `private.inv_counters`, name + unit unique case-insensitive, min_qty, qty, avg_cost, active)
     and `public.inv_moves` (kind in / out / return / adjust, signed qty, unit_cost, qty_after, request_id, ref, note, by). Select only for
@@ -129,9 +131,12 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
   `node --check` not run (no Node on this PC); the browser loaded the file without errors.
 - **Not tried:** real accounts, a real Excel file, a real push. **Not built:** item photos, barcodes / QR, several stores, lots / expiry,
   purchase requests (phase 3 will start from the low-stock list).
-- **To ship:** apply the migration (SQL Editor, or `apply_migration`), then push the site (this PC had no Git on 8 Dec 2026: install
-  Git for Windows + sign in to GitHub), then the admin ticks เจ้าหน้าที่พัสดุ for someone on ผู้ใช้และสิทธิ์ and imports the Excel list.
-  Copy the migration to the owner's `D:\Ai\claude\db\migrations\` and add a section for it to `security/security-check.sql`.
+- **Shipped 8 Dec 2026:** DB installed (above); site pushed as commit af6a998 (`?v=20261208c`, live checked). Git for Windows 2.56 was installed
+  on this PC (`C:\Program Files\Git\cmd\git.exe`, not on PATH in the Claude shell); the GitHub sign-in is stored by Git Credential Manager
+  (the first push had to run in a normal PowerShell window: the Claude shell sets GCM_INTERACTIVE=never). This folder is not a git checkout
+  (downloaded zip): the working clone was made in a temporary folder — clone again before the next change.
+  **Still for the owner:** tick เจ้าหน้าที่พัสดุ for someone on ผู้ใช้และสิทธิ์, then import the Excel list from that account in the browser;
+  copy the migration to `D:\Ai\claude\db\migrations\` and add a section for it to `security/security-check.sql` (not on this PC).
 
 ## State on 8 Dec 2026 and what is open
 
