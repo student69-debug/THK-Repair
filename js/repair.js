@@ -57,6 +57,15 @@
       if (error) throw error;
       this.list = data || [];
     },
+    // the person's own repair notices (public.notices: own rows only by RLS), the newest 15 of 30 days, for the bell
+    notices: [],
+    async loadNotices() {
+      const since = new Date(Date.now() - 30 * 864e5).toISOString();
+      const { data, error } = await sb.from('notices').select('id,title,body,url,tag,at').or('tag.like.repair%,tag.eq.inv-low')
+        .gte('at', since).order('at', { ascending: false }).limit(15);
+      if (error) throw error;
+      this.notices = data || [];
+    },
     async loadPeople() { if (!this.staff()) return; const { data } = await sb.rpc('repair_people'); this.people = data || []; },
     async upload(id, kind, blob) {
       const path = `${id}/${kind}-${Date.now().toString(36)}.jpg`;
@@ -104,6 +113,7 @@
     $('#page-title').textContent = title;
     $('#content').innerHTML = html;
     nav(); bell(); UI.refreshIcons(); UI.hydratePhotos($('#content')); UI.paginate($('#content'));
+    if (window.Push) Push.fillAll($('#content'));
     document.querySelector('.shell').classList.remove('nav-open');
   }
   const card = (label, n, href, tone, ic) => `<a class="stat card ${route === href ? 'on' : ''}" href="#/${href}"><div class="stat-ic ${tone}">${icon(ic)}</div><div><div class="stat-label">${esc(label)}</div><div class="stat-val">${n}</div></div></a>`;
@@ -127,6 +137,7 @@
     if (Store.keeper()) cards.push(card('พัสดุใกล้หมด / หมด', Store.items.filter(isLow).length, 'inv?low=1', 'tone-amber', 'triangle-alert'));
     const wait = L.filter(waitsOnMe);
     setPage('หน้าแรก', `<div class="page-head acts-only"><div class="actions"><a class="btn primary" href="#/new">${icon('plus')}แจ้งซ่อม</a></div></div>
+      ${window.Push ? Push.slot() : ''}
       <div class="cards-row">${cards.join('')}</div>
       <div class="card"><div class="card-head"><h3>${icon('bell-ring')} รอคุณดำเนินการ</h3></div><div class="card-body">${table(wait, 'ไม่มีงานที่รอคุณ')}</div></div>
       <div class="card"><div class="card-head"><h3>${icon('history')} คำร้องล่าสุดของฉัน</h3></div><div class="card-body">${table(mine.slice(0, 20), 'ยังไม่มีคำร้อง · กด "แจ้งซ่อม" เพื่อเริ่ม')}</div></div>`);
@@ -708,14 +719,34 @@
   }
 
   /* bell: things that wait on this person (from the list already loaded) */
+  // a notice's link ('#/repair/r/<id>', '#/repair/inv?…', '#/repair') → this site's own route; anything else → home
+  const noticeHref = (u) => { const m = typeof u === 'string' && u.match(/^#\/repair(\/[\w\-/?=&.]*|\?[\w=&]*)?$/); return m ? '#' + ((m[1] || '/').replace(/^\?/, '/?')) : '#/'; };
+  // when the bell was last opened (per person, per device): notices after it count in the red number
+  const seenKey = () => 'rp-bell-seen:' + (Store.profile ? Store.profile.id : '');
+  const seenAt = () => ls.get(seenKey()) || '';
   function bell() {
     const items = Store.list.filter(waitsOnMe), btn = $('.bell-btn'), box = $('#bell-box');
     const low = Store.keeper() ? Store.items.filter(isLow) : [];
-    const n = items.length + (low.length ? 1 : 0);
+    const seen = seenAt(), unread = Store.notices.filter((x) => x.at > seen);
+    const n = items.length + (low.length ? 1 : 0) + unread.length;
     btn.querySelector('.bell-n').textContent = n ? String(n) : '';
+    if (window.Push) Push.badge(n);
     box.innerHTML = `<div class="bell-head">รอคุณดำเนินการ</div>${low.length ? `<a class="bell-item" href="#/inv?low=1">${icon('triangle-alert', 'i16')}<span>พัสดุใกล้หมด / หมด ${low.length} รายการ · ควรสั่งซื้อ</span></a>` : ''}
       ${items.slice(0, 30).map((x) => `<a class="bell-item" href="#/r/${esc(x.id)}">${icon('wrench', 'i16')}<span>${esc(x.doc_no || 'ร่าง')} · ${esc(ST[x.status][0])} · ${esc(x.item)}</span></a>`).join('')}
-      ${n ? '' : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}`;
+      ${items.length || low.length ? '' : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}
+      ${Store.notices.length ? `<div class="bell-head">ที่ได้รับล่าสุด (30 วัน)</div>${Store.notices.map((x) => `<a class="bell-item${x.at > seen ? ' unread' : ''}" href="${esc(noticeHref(x.url))}">${icon('bell-ring', 'i16')}<span><b>${esc(x.title)}</b>${x.body ? ` · ${esc(x.body)}` : ''}<br><span class="muted small">${fmtDate(x.at)}</span></span></a>`).join('')}` : ''}`;
+  }
+  // new notices since the last check pop up as a toast (the device's own push does the same when the page is closed)
+  let lastNotice = null;
+  async function checkNotices() {
+    try { await Store.loadNotices(); } catch (e) { return; }
+    const top = Store.notices[0];
+    if (lastNotice !== null && top && top.at > lastNotice) {
+      const fresh = Store.notices.filter((x) => x.at > lastNotice);
+      UI.toast(fresh.length === 1 ? `${fresh[0].title}${fresh[0].body ? ' · ' + fresh[0].body : ''}` : `มีการแจ้งเตือนใหม่ ${fresh.length} รายการ`);
+    }
+    lastNotice = top ? top.at : (lastNotice || '');
+    bell(); UI.refreshIcons();
   }
 
   function render() {
@@ -856,6 +887,8 @@
       await Promise.all([Store.load(), Store.staff() ? Store.loadItems().catch(() => { Store.items = []; }) : null]);
       $('#gate').hidden = true; document.querySelector('.shell').hidden = false;
       $('#user-name').textContent = Store.profile.name;
+      if (window.Push) Push.register();
+      await checkNotices();
       render();
     } catch (e) { signInScreen('เชื่อมต่อฐานข้อมูลไม่ได้: ' + (e.message || e)); }
   }
@@ -866,7 +899,14 @@
     if (tab) { location.hash = tab.dataset.href; return; }
     const t = e.target.closest('[data-action]');
     if (t && t.dataset.action === 'toggle-nav') document.querySelector('.shell').classList.toggle('nav-open');
-    if (t && t.dataset.action === 'bell') { e.stopPropagation(); $('#bell-box').hidden = !$('#bell-box').hidden; return; }
+    if (t && t.dataset.action === 'bell') {
+      e.stopPropagation();
+      const box = $('#bell-box');
+      box.hidden = !box.hidden;
+      // opened: the notices shown count as seen (bold stays until the next redraw)
+      if (!box.hidden && Store.notices[0]) { ls.set(seenKey(), Store.notices[0].at); const keep = box.innerHTML; bell(); box.innerHTML = keep; }
+      return;
+    }
     if (t && t.dataset.action === 'logout') { sb.auth.signOut().then(() => location.reload()); return; }
     if (!e.target.closest('.bell-wrap')) $('#bell-box').hidden = true;
   });
@@ -877,7 +917,7 @@
     const before = sig();
     // the store list only while its page or a job is open (other people's withdrawals); the bell uses what was loaded last
     const inv = Store.staff() && /^#\/(inv|r\/)/.test(location.hash);
-    try { await Promise.all([Store.load(), inv ? Store.loadItems() : null]); } catch (e) { return; }
+    try { await Promise.all([Store.load(), inv ? Store.loadItems() : null, checkNotices()]); } catch (e) { return; }
     // the moves / report tabs read a month on every draw: leave them alone
     if (sig() !== before && !/tab=(moves|report)/.test(location.hash)) render();
   }, 60000);

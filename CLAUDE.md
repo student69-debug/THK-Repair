@@ -88,7 +88,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261208e`.
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261208f` (also in manifest.webmanifest icons and `V` in sw.js).
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
@@ -147,6 +147,25 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
   **Still for the owner:** tick เจ้าหน้าที่พัสดุ for someone on ผู้ใช้และสิทธิ์, then import the Excel list from that account in the browser;
   copy the migration to `D:\Ai\claude\db\migrations\` and add a section for it to `security/security-check.sql` (not on this PC).
 
+## Installable app + Web Push (8 Dec 2026, owner: "WebApp ในลักษณะของ Progressive Web App … แจ้งซ่อมผ่านมือถือปุ๊บ ทั้งมือถือและ Computer ของแอดมิน ผู้อนุมัติก็จะเด้งเตือนทันที … แอดมินเปลี่ยนสถานะงานซ่อม ผู้แจ้งก็ได้แจ้งเตือนกลับ")
+
+- **Push pipe = Student Life's**: `private.push_notify(users[], title, body, url, tag)` writes `public.notices` (own-read RLS) and queues a push; edge function push-send delivers
+  to every device in `public.push_subs` of that person. THK-Repair registers its OWN devices with the same RPCs (`push_public_key`, `push_subscribe`, `push_test`).
+- **Migration repair_push** (db/migrations/20261208160000_repair_push.sql, applied; rolled-back test 10/10 PASS): `private.repair_staff(role)` = that role or a repair admin
+  (no Student Life admin fallback); every repair notice links `'#/repair/r/<id>'` (low stock `'#/repair/inv?low=1'`); submit title says ด่วน / ด่วนมาก by urgency and the body has
+  doc no + item; the requester is now also told when a technician is assigned (repair-assigned-req) and when work resumes (repair-resumed). Who is told: submit → approvers + repair
+  admins; approve / reject / start / wait / done / admin cancel → requester; assign → technician + requester; low stock → storekeepers.
+- **Site:** `manifest.webmanifest` (standalone, scope ./, theme #111770, img/icon-192 / icon-512 = logo.png on white, made with System.Drawing), `sw.js` (scope /THK-Repair/:
+  no file / page / data cache; push → notification + badge +1 in the shared 'sa-badge' cache; test push reworded to THK-Repair; tap → `#/repair…` opens THK-Repair at
+  `#/r/<id>` / `#/inv?…`, any other `#/…` (Student Life notices reach this device too) opens Student Life), `js/push.js` (copied from Student Life: register / state /
+  enable / slot / fillAll / badge; states framed / ios-not-installed / denied / unsupported / on / off; Brave hint), repair.js: `Push.register()` at boot, `Push.slot()` on the home
+  page ("เปิดการแจ้งเตือน" line, hidden once on), bell section "ที่ได้รับล่าสุด (30 วัน)" = `Store.loadNotices()` (own notices with tag repair% / inv-low, 15 newest), unread
+  = after `localStorage rp-bell-seen:<uid>` (set when the bell is opened; deliberately NOT notices_seen(), which would mark Student Life notices read too), toast for new ones
+  on the 60 s refresh, `Push.badge(n)`; links mapped by `noticeHref` (anything else → `#/`).
+- **iPhone:** only after "เพิ่มไปยังหน้าจอโฮม" and opening from that icon (iOS 16.4+). Android / computers: Chrome / Edge ask directly.
+- Checked headless with a fake database at 375 / 768 / 1280: nothing wider than the screen, bell links mapped, a `javascript:` url → `#/`, notice text escaped.
+  **Not tried: a real push to a real phone / computer, the install prompt, the service worker live.** Student Life's own bell also lists repair notices; a tap there opens
+  THK-Repair's home (Student Life's `#/repair…` forward drops the path).
 ## State on 8 Dec 2026 and what is open
 
 - Done and live: phase 1 (commit 3ac506b) + logo (a85e829). DB installed and checked.
