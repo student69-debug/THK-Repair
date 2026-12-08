@@ -85,4 +85,44 @@
   .auth-solo .auth-side{padding:16px}
   .auth-solo .auth-logo{display:grid;width:64px;height:64px}
   .auth-solo .auth-logo img{width:54px;height:54px}
-}
+}/* home dashboard, the same for everyone (8 Dec 2026) */
+.dsh{padding:0;overflow:hidden}
+.dsh-head{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--ink-100,#eef0f4);flex-wrap:wrap}
+.dsh-head img{width:58px;height:58px;object-fit:contain;flex:none}
+.dsh-sch{display:flex;flex-direction:column;min-width:0;flex:1}
+.dsh-sch b{font-family:'Kanit',sans-serif;font-size:20px;color:#1c2a8a;line-height:1.25}
+.dsh-sch span{font-size:13px;color:var(--ink-600,#555)}
+.dsh-unit{display:flex;flex-direction:column;align-items:flex-end;margin-left:auto}
+.dsh-unit b{font-family:'Kanit',sans-serif;font-size:22px;color:#b3121a;line-height:1.1}
+.dsh-unit span{font-size:13px;font-weight:700;color:#1c2a8a}
+.dsh-t{text-align:center;font-size:17px;margin:14px 16px 10px}.dsh-t.l{text-align:left;margin-left:0}
+.dsh-qs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;padding:0 16px}
+.dsh-q{border:2px solid #1f9d6b;border-radius:10px;overflow:hidden;background:#a3e9a0;text-align:center;display:flex;flex-direction:column}
+.dsh-q.st-wait{background:#ffe7a8;border-color:#d39b10}.dsh-q.st-next{background:#dce7ff;border-color:#4d6fd1}.dsh-q.st-none{background:#f2f3f7;border-color:#c9ccd6}
+.dsh-qh{background:#1b2236;color:#fff;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px;font-family:'Kanit',sans-serif;font-size:17px;border-bottom:3px solid var(--c)}
+.dsh-qh svg{color:var(--c);flex:none}
+.dsh-st{display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 8px 0;font-size:14px;flex-wrap:wrap}
+.dsh-st .dot{width:16px;height:16px;border-radius:50%;background:#16b316;border:1px solid #0a6e0a;display:inline-block}
+.st-wait .dsh-st .dot{background:#f0a500;border-color:#9a6a00}.st-next .dsh-st .dot{background:#4d6fd1;border-color:#2b448e}
+.dsh-no{font-size:22px;font-weight:600;line-height:1.2;padding:8px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dsh-no a{color:inherit;text-decoration:none}
+.dsh-ln{border-top:1px solid rgba(0,0,0,.08);padding:6px 8px;font-size:15px;color:#333}
+.dsh-next{border-top:1px solid rgba(0,0,0,.08);padding:6px 8px;font-size:13px;text-align:left;margin-top:auto}
+.dsh-empty{padding:28px 8px;color:#777}
+.dsh-two{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:24px;padding:6px 16px 12px}
+.dsh-leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;margin-bottom:8px}
+.dsh-leg i,.dsh-pl i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.dsh-row{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;gap:8px;margin:5px 0}
+.dsh-bl{text-align:right;font-size:14px;line-height:1.2}
+.dsh-bar{display:flex;align-items:center;min-width:0;height:28px}
+.dsh-bar span{height:100%;color:#fff;font-size:13px;display:flex;align-items:center;justify-content:center;overflow:hidden;min-width:2px}
+.dsh-bar em{font-style:normal;font-size:12px;color:var(--ink-600,#555);margin-left:6px;flex:none}
+.dsh-pie{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.dsh-donut{position:relative;width:190px;height:190px;flex:none}
+.dsh-donut svg{width:100%;height:100%}
+.dsh-donut>div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.dsh-donut b{font-size:26px;font-family:'Kanit',sans-serif}.dsh-donut span{font-size:12px;color:#666}
+.dsh-pl{font-size:14px;display:flex;flex-direction:column;gap:4px;min-width:0}
+@media (max-width:1100px){.dsh-qs{grid-template-columns:repeat(2,minmax(0,1fr))}.dsh-two{grid-template-columns:1fr}}
+@media (max-width:640px){.dsh-qs{gap:10px;padding:0 10px}.dsh-qh{font-size:14px;padding:6px}.dsh-no{font-size:16px}.dsh-ln{font-size:13px}
+  .dsh-unit{align-items:flex-start;margin-left:0;flex-basis:100%;flex-direction:row;gap:8px;align-items:baseline}.dsh-sch{flex-basis:calc(100% - 60px)}.dsh-sch b{font-size:17px}.dsh-unit b{font-size:18px}.dsh-head img{width:46px;height:46px}
+  .dsh-two{padding:6px 10px 12px}.dsh-row{grid-template-columns:78px minmax(0,1fr)}.dsh-bl{font-size:12px}.dsh-donut{width:150px;height:150px}}

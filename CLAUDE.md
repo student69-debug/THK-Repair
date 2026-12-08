@@ -88,7 +88,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261208h` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261208i` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
@@ -192,6 +192,21 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
   **PDF file name** = `pdfName(x)` = "<requester name> dd_mm_yyyy hh_mm_ss" (Bangkok time of sending, CE year, like the school's old files), set as document.title
   while printing (Chrome / Edge "Save as PDF" uses it; restored on afterprint). Checked: Edge print-to-PDF = 1 A4 page in THSarabunNew; 13 / 13 heads map to the
   right building. Not checked: Safari / iPhone print (they may ignore the title for the file name).
+
+## Home dashboard, the same for every role (8 Dec 2026, owner sent a screenshot of the old "งานสาธารณูปโภค Utilities THK" board: "ทุกคน ทุก role จะเห็นเหมือนกัน · สถิติการแจ้งซ่อมสะสมแต่ละอาคาร แยกสีตามประเภทงาน · กราฟสัดส่วนประเภทงาน · คิวสถานะกำลังดำเนินการซ่อมขณะนี้ จัดเรียงให้สอดคล้องกับการเปลี่ยนสถานะของผู้มีสิทธิ์อนุมัติ")
+
+- **Migration repair_dashboard** (db/migrations/20261208180000_repair_dashboard.sql) — **NOT applied yet: the Supabase tools were not connected in that session; the owner runs it in the SQL Editor.**
+  `public.repair_dashboard()` (SECURITY DEFINER, search_path '', staff only, authenticated execute, no anon) returns counts only: by_building (building × category, every
+  sent request except drafts / cancelled), by_category, by_status, and the open queue (approved / assigned / in_progress / waiting_procurement) with doc no, category, status,
+  urgency, building, room, place (≤ 60 chars) — no names, phones, symptoms, photos or signatures (a requester may otherwise read only their own rows).
+  Queue order per category = in_progress → waiting_procurement → assigned → approved, each by the time of that step (started_at / assign_at / approve_at), so the
+  cards move as the approver and technicians change the status.
+- **Site** (`dashHtml()` in repair.js, css `.dsh*`): header (school emblem, school name TH / EN, "งานสาธารณูปโภค Utilities THK"), four queue cards
+  (AIR blue / ELEC orange / PLUMB teal / PLACE purple; card colour by the first job's status: green กำลังซ่อม, amber รอจัดซื้อ, blue มอบหมาย / อนุมัติแล้ว, grey ไม่มีงานค้าง;
+  big doc no, building, room or place, "คิวถัดไป" up to 3 + count), stacked bars per building coloured by type of job (building order = the form's BUILDINGS list),
+  donut with totals and %, line "เสร็จแล้ว / ไม่อนุมัติ / รออนุมัติ". A doc no links to the request only when the person may already read it. Loaded with the home page
+  (`Store.loadDash`) and every minute while on the home page (redrawn only when something but the time changed). Until the migration runs the card says
+  "ภาพรวมยังไม่พร้อม". 4 columns ≥ 1100 px, 2 columns below, phones 2 per row. Checked headless with made-up numbers at 375 / 768 / 1280 (+1366): nothing wider than the screen.
 
 ## State on 8 Dec 2026 and what is open
 

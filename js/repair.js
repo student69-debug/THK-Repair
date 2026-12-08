@@ -66,6 +66,12 @@
       if (error) throw error;
       this.notices = data || [];
     },
+    // school-wide numbers + open queue for the home dashboard (repair_dashboard: counts and building / room only); null = not installed / failed
+    dash: undefined,
+    async loadDash() {
+      const { data, error } = await sb.rpc('repair_dashboard');
+      this.dash = error ? null : data;
+    },
     async loadPeople() { if (!this.staff()) return; const { data } = await sb.rpc('repair_people'); this.people = data || []; },
     async upload(id, kind, blob) {
       const path = `${id}/${kind}-${Date.now().toString(36)}.jpg`;
@@ -149,8 +155,55 @@
         <td><a class="btn ${waitsOnMe(x) ? 'primary' : 'secondary'} sm" href="#/r/${esc(x.id)}">${icon(waitsOnMe(x) ? 'arrow-right' : 'eye', 'i16')}${waitsOnMe(x) ? 'ดำเนินการ' : 'ดู'}</a></td></tr>`).join('')}</tbody></table></div>`;
   }
 
+  /* ---- home dashboard: the same for every role (owner, 8 Dec 2026; layout of the old "งานสาธารณูปโภค Utilities THK" board) ---- */
+  const DCAT = [['AIR', 'งานเครื่องปรับอากาศ', 'snowflake', '#4285f4'], ['ELEC', 'งานอุปกรณ์ไฟฟ้า', 'zap', '#f4a14d'],
+    ['PLUMB', 'งานน้ำและประปา', 'droplets', '#26b5c9'], ['PLACE', 'งานอาคารสถานที่', 'hammer', '#a57de0']];
+  const QST = { in_progress: ['กำลังซ่อม', 'go'], waiting_procurement: ['รอจัดซื้อ / อะไหล่', 'wait'], assigned: ['มอบหมายช่างแล้ว', 'next'], approved: ['อนุมัติแล้ว · รอช่าง', 'next'] };
+  const bOrder = (b) => { const i = BUILDINGS.indexOf(b); return i < 0 ? 99 : i; };
+  function dashHtml() {
+    const D = Store.dash;
+    const head = `<div class="dsh-head"><img src="img/school-logo.png?v=20261208i" alt=""><div class="dsh-sch"><b>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</b><span>Thammasat Khlongluang Withayakhom School</span></div>
+      <div class="dsh-unit"><b>งานสาธารณูปโภค</b><span>Utilities THK</span></div></div>`;
+    if (D === undefined) return `<div class="card dsh">${head}<div class="muted" style="padding:16px">กำลังโหลดภาพรวม…</div></div>`;
+    if (!D) return `<div class="card dsh">${head}<div class="notice warn" style="margin:12px">ภาพรวมยังไม่พร้อม (ผู้ดูแลต้องติดตั้ง repair_dashboard ในฐานข้อมูลก่อน)</div></div>`;
+    const visible = new Set(Store.list.map((x) => x.id));
+    // the queue: per type of job, first = the job the team is on now, the rest = next in line (order made by the database)
+    const cards = DCAT.map(([k, label, ic, col]) => {
+      const q = (D.queue || []).filter((x) => x.category === k), top = q[0];
+      const where = (x) => [x.building, x.room ? 'ห้อง ' + x.room : '', !x.room && x.place ? x.place : ''].filter(Boolean);
+      const doc = (x) => (visible.has(x.id) ? `<a href="#/r/${esc(x.id)}">${esc(x.doc_no || '-')}</a>` : esc(x.doc_no || '-'));
+      return `<div class="dsh-q ${top ? 'st-' + QST[top.status][1] : 'st-none'}" style="--c:${col}"><div class="dsh-qh">${icon(ic)}<span>${esc(label)}</span></div>
+        ${top ? `<div class="dsh-st"><i class="dot"></i>${esc(QST[top.status][0])}${top.urgency && top.urgency !== 'normal' ? ` <span class="badge b-danger">${esc(URG[top.urgency])}</span>` : ''}</div>
+          <div class="dsh-no">${doc(top)}</div>${where(top).map((w) => `<div class="dsh-ln">${esc(w)}</div>`).join('')}
+          ${q.length > 1 ? `<div class="dsh-next">คิวถัดไป: ${q.slice(1, 4).map((x) => `${doc(x)} <span class="muted small">(${esc(QST[x.status][0])})</span>`).join(' · ')}${q.length > 4 ? ` · อีก ${q.length - 4} งาน` : ''}</div>` : ''}`
+        : '<div class="dsh-empty">ไม่มีงานค้าง</div>'}</div>`;
+    }).join('');
+    // accumulated requests per building, coloured by type of job
+    const per = new Map();
+    (D.by_building || []).forEach((r) => { const m = per.get(r.building) || {}; m[r.category] = (m[r.category] || 0) + Number(r.n); per.set(r.building, m); });
+    const rows = [...per.entries()].map(([b, m]) => [b, m, DCAT.reduce((s, [k]) => s + (m[k] || 0), 0)]).sort((a, b) => bOrder(a[0]) - bOrder(b[0]) || a[0].localeCompare(b[0], 'th'));
+    const max = Math.max(1, ...rows.map((r) => r[2]));
+    const bars = rows.length ? rows.map(([b, m, t]) => `<div class="dsh-row"><div class="dsh-bl">${esc(b)}</div><div class="dsh-bar">
+        ${DCAT.filter(([k]) => m[k]).map(([k, l, , col]) => `<span style="width:${(m[k] / max) * 100}%;background:${col}" title="${esc(l)} ${m[k]}">${m[k]}</span>`).join('')}<em>${t}</em></div></div>`).join('')
+      : '<div class="muted">ยังไม่มีการแจ้งซ่อม</div>';
+    // share of each type of job (donut)
+    const total = DCAT.reduce((s, [k]) => s + Number((D.by_category || {})[k] || 0), 0);
+    let acc = 0;
+    const segs = total ? DCAT.map(([k, , , col]) => { const p = (Number(D.by_category[k] || 0) / total) * 100; const s = p ? `<circle r="15.915" cx="21" cy="21" fill="none" stroke="${col}" stroke-width="7" stroke-dasharray="${p.toFixed(3)} ${(100 - p).toFixed(3)}" stroke-dashoffset="${(25 - acc).toFixed(3)}"></circle>` : ''; acc += p; return s; }).join('') : '';
+    const legend = DCAT.map(([k, l, , col]) => { const n = Number((D.by_category || {})[k] || 0); return `<div><i style="background:${col}"></i>${esc(l)} <b>${n}</b>${total ? ` <span class="muted small">(${((n / total) * 100).toFixed(1)}%)</span>` : ''}</div>`; }).join('');
+    const st = D.by_status || {};
+    return `<div class="card dsh">${head}
+      <h3 class="dsh-t">คิวกำลังดำเนินการซ่อมขณะนี้ (แยกตามหมวดงาน)</h3><div class="dsh-qs">${cards}</div>
+      <div class="dsh-two"><div><h3 class="dsh-t l">สถิติการแจ้งซ่อมสะสมแยกตามอาคารและประเภทงาน</h3>
+          <div class="dsh-leg">${DCAT.map(([, l, , col]) => `<span><i style="background:${col}"></i>${esc(l)}</span>`).join('')}</div>${bars}</div>
+        <div><h3 class="dsh-t l">สัดส่วนประเภทงานซ่อมทั้งหมด</h3><div class="dsh-pie"><div class="dsh-donut"><svg viewBox="0 0 42 42" aria-hidden="true"><circle r="15.915" cx="21" cy="21" fill="none" stroke="#e6e8ef" stroke-width="7"></circle>${segs}</svg><div><b>${total.toLocaleString('th-TH')}</b><span>งานทั้งหมด</span></div></div>
+          <div class="dsh-pl">${legend}<div class="muted small" style="margin-top:6px">เสร็จแล้ว ${st.completed || 0} · ไม่อนุมัติ ${st.rejected || 0} · รออนุมัติ ${st.pending_approval || 0}</div></div></div></div></div>
+      <div class="muted small" style="padding:0 16px 12px">ข้อมูล ณ ${fmtDate(D.at, true)} · อัปเดตทุก 1 นาที</div></div>`;
+  }
+
   /* ---- pages ---- */
   function home() {
+    if (Store.dash === undefined) Store.loadDash().then(() => { if (/^#?\/?$/.test(location.hash)) home(); });
     const L = Store.list, mine = L.filter((x) => x.requester_id === me());
     const cards = [card('คำร้องของฉันที่ยังไม่เสร็จ', mine.filter((x) => OPEN.includes(x.status)).length, 'mine', 'tone-navy', 'list')];
     if (Store.has('approver')) cards.push(card('รออนุมัติ', L.filter((x) => x.status === 'pending_approval' && x.requester_id !== me()).length, 'approve', 'tone-amber', 'stamp'));
@@ -161,6 +214,7 @@
     const wait = L.filter(waitsOnMe);
     setPage('หน้าแรก', `<div class="page-head acts-only"><div class="actions"><a class="btn primary" href="#/new">${icon('plus')}แจ้งซ่อม</a></div></div>
       ${window.Push ? Push.slot() : ''}
+      ${dashHtml()}
       <div class="cards-row">${cards.join('')}</div>
       <div class="card"><div class="card-head"><h3>${icon('bell-ring')} รอคุณดำเนินการ</h3></div><div class="card-body">${table(wait, 'ไม่มีงานที่รอคุณ')}</div></div>
       <div class="card"><div class="card-head"><h3>${icon('history')} คำร้องล่าสุดของฉัน</h3></div><div class="card-body">${table(mine.slice(0, 20), 'ยังไม่มีคำร้อง · กด "แจ้งซ่อม" เพื่อเริ่ม')}</div></div>`);
@@ -991,7 +1045,11 @@
     const before = sig();
     // the store list only while its page or a job is open (other people's withdrawals); the bell uses what was loaded last
     const inv = Store.staff() && /^#\/(inv|r\/)/.test(location.hash);
-    try { await Promise.all([Store.load(), inv ? Store.loadItems() : null, checkNotices()]); } catch (e) { return; }
+    // the dashboard only while the home page is shown
+    const onHome = /^#?\/?$/.test(location.hash);
+    const dashKey = () => JSON.stringify(Store.dash ? { ...Store.dash, at: 0 } : null), dashBefore = dashKey();
+    try { await Promise.all([Store.load(), inv ? Store.loadItems() : null, checkNotices(), onHome ? Store.loadDash() : null]); } catch (e) { return; }
+    if (onHome && dashKey() !== dashBefore) return render();
     // the moves / report tabs read a month on every draw: leave them alone
     if (sig() !== before && !/tab=(moves|report)/.test(location.hash)) render();
   }, 60000);
