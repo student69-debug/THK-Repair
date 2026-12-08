@@ -99,7 +99,7 @@
   const POSITIONS = ['ครู', 'ครูผู้ช่วย', 'ผู้บริหาร', 'บุคลากร'];
   const DEPTS = ['กลุ่มสาระการเรียนรู้วิทยาศาสตร์และเทคโนโลยี', 'กลุ่มสาระการเรียนรู้เทคโนโลยีคอมพิวเตอร์', 'กลุ่มสาระการเรียนรู้สังคมศึกษาฯ', 'กลุ่มสาระการเรียนรู้การงานอาชีพ',
     'กลุ่มสาระการเรียนรู้คณิตศาสตร์', 'กลุ่มสาระการเรียนรู้ภาษาไทย', 'กลุ่มสาระการเรียนรู้สุขศึกษาฯ', 'กลุ่มสาระการเรียนรู้ศิลปะ', 'กลุ่มสาระการเรียนรู้ภาษาต่างประเทศ',
-    'กลุ่มสาระการเรียนรู้ภาษาต่างประเทศที่สอง', 'ฝ่ายบริหารงานวิชาการ', 'ฝ่ายบริหารงานบุคคลและกิจการนักเรียน', 'ฝ่ายบริหารงานงบประมาณ', 'ฝ่ายบริหารงานทั่วไป',
+    'กลุ่มสาระการเรียนรู้ภาษาต่างประเทศที่สอง', 'ฝ่ายบริหารงานวิชาการ', 'ฝ่ายบริหารงานบุคคล', 'ฝ่ายบริหารกิจการนักเรียน', 'ฝ่ายบริหารงานงบประมาณ', 'ฝ่ายบริหารงานทั่วไป',
     'สำนักงานอำนวยการ', 'กลุ่มงานสนับสนุน', 'งานห้องสมุด', 'งานกิจการนักเรียน', 'งานพยาบาล', 'งานประชาสัมพันธ์'];
   const BUILDINGS = ['อาคาร 1', 'อาคาร 2', 'อาคาร 3', 'อาคาร 5', 'อาคาร 6', 'อาคาร 7', 'อาคาร 8', 'อาคาร 9', 'อาคารชั่วคราว', 'โรงฝึกงาน', 'นอกอาคารเรียน'];
   // printed on the form: the work head per type of job, and the deputy who approves (as on the school's paper form)
@@ -245,7 +245,7 @@
   const lastInfo = () => { try { return JSON.parse(ls.get('rp-me') || '{}'); } catch (e) { return {}; } };
   function form(x) {
     const id = x ? x.id : crypto.randomUUID(), li = lastInfo();
-    let photos = x ? [...(x.photos || [])] : [];
+    let photos = x ? (x.photos || []).slice(0, 1) : []; // one photo per request (owner, 8 Dec 2026); an older draft keeps its first
     const raw = (k, d = '') => (x ? (x[k] || '') : (li[k] || d));
     const v = (k, d = '') => esc(raw(k, d));
     const R = '<span class="req">*</span>';
@@ -259,8 +259,8 @@
       <div class="field"><label>เบอร์โทรศัพท์มือถือ ${R}</label><input class="input" name="phone" ${UI.numAttrs('phone')} value="${esc(UI.numValue('phone', raw('phone')))}"><span class="help">ใช้เพื่อติดต่อนัดหมายเข้าดำเนินการเท่านั้น</span></div>
       <div class="field"><label>ฝ่ายบริหาร / กลุ่มสาระฯ / งาน ${R}</label><select class="select" name="department">${opts(DEPTS, raw('department'))}</select></div>
       <div class="field full"><label>รายการที่ประสงค์ให้ซ่อม ${R}</label><input class="input" name="item" maxlength="200" required value="${v('item')}" placeholder="เช่น หลอดไฟ 2 หลอด · แอร์ไม่เย็น 1 ตัว · สายฉีดชำระ 1"></div>
-      <div class="field full"><label>รูปภาพแจ้งซ่อม ${R} <span class="muted small">(อย่างน้อย 1 รูป ไม่เกิน 5 รูป)</span></label><div class="rp-photos" id="rq-ph"></div>
-        <label class="btn secondary sm" style="margin-top:8px;width:max-content">${icon('camera', 'i16')}เพิ่มรูป<input type="file" accept="image/*" multiple hidden id="rq-file"></label></div>
+      <div class="field full"><label>รูปภาพแจ้งซ่อม ${R} <span class="muted small">(อัปโหลดรูปภาพการแจ้งซ่อม 1 รูป)</span></label><div class="rp-photos" id="rq-ph"></div>
+        <label class="btn secondary sm" style="margin-top:8px;width:max-content">${icon('camera', 'i16')}<span id="rq-file-l">เลือกรูป</span><input type="file" accept="image/*" hidden id="rq-file"></label></div>
       <div class="field"><label>หมายเลขครุภัณฑ์ (ถ้ามี)</label><input class="input" name="asset_no" maxlength="60" value="${v('asset_no')}"></div>
       <div class="field"><label>หมายเลขห้อง ${R}</label><input class="input" name="room" maxlength="100" value="${v('room')}" placeholder="เช่น 238 / โรงฝึกงาน 3 / ชค.03"><span class="help">นอกอาคารห้องเรียน กรอก 000</span></div>
       <div class="field"><label>อาคาร ${R}</label><select class="select" name="building">${opts(BUILDINGS, raw('building'))}</select></div>
@@ -281,12 +281,13 @@
     const f = $('#rq-form'), pad = signPad(f);
     f.building_head.addEventListener('change', () => { const b = HEAD_BUILDING(f.building_head.value); if (b) f.building.value = b; });
     const drawPh = () => { $('#rq-ph').innerHTML = photos.map((p, i) => `<span class="rp-ph">${pic(p)}<button type="button" data-rm="${i}" aria-label="เอารูปออก">✕</button></span>`).join('') || '<span class="muted small">ยังไม่มีรูป</span>';
-      $('#rq-ph').querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => { photos.splice(Number(b.dataset.rm), 1); drawPh(); })); UI.hydratePhotos($('#rq-ph')); };
+      $('#rq-ph').querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => { photos.splice(Number(b.dataset.rm), 1); drawPh(); })); UI.hydratePhotos($('#rq-ph'));
+      $('#rq-file-l').textContent = photos.length ? 'เปลี่ยนรูป' : 'เลือกรูป'; };
     drawPh();
     $('#rq-file').addEventListener('change', async (e) => {
-      const files = [...e.target.files].slice(0, 5 - photos.length); e.target.value = '';
+      const files = [...e.target.files].slice(0, 1); e.target.value = ''; // one photo only (owner, 8 Dec 2026): a new one replaces the old
       for (const file of files) {
-        try { photos.push(await Store.upload(id, 'photo', await UI.shrinkImage(file, 1280, 0.82))); drawPh(); } catch (err) { UI.toast(err.message, 'error'); }
+        try { photos = [await Store.upload(id, 'photo', await UI.shrinkImage(file, 1280, 0.82))]; drawPh(); } catch (err) { UI.toast(err.message, 'error'); }
       }
     });
     const payload = (submit) => {
