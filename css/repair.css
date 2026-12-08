@@ -16,6 +16,24 @@
 @media (max-width:520px){.cards-row{grid-template-columns:1fr 1fr}}
 .cards-row .stat{text-decoration:none;color:inherit}
 .cards-row .stat.on{outline:2px solid var(--navy-700,#111770)}
+/* the number cards' own parts (styles.css names them .ic / .lbl / .val; repair.js uses these) */
+.cards-row .stat{flex-direction:row;align-items:center;gap:12px;min-width:0}
+.stat-ic{width:36px;height:36px;flex:none;border-radius:var(--radius-md,8px);display:grid;place-items:center;background:var(--navy-50,#eef0fb);color:var(--navy-800,#111770)}
+.stat-ic.tone-amber{background:var(--amber-100);color:var(--amber-700)}
+.stat-ic.tone-green{background:var(--green-100);color:var(--green-700)}
+.stat-ic.tone-red{background:var(--red-50);color:var(--red-700)}
+.stat-ic.tone-blue{background:var(--navy-50,#eef0fb);color:var(--blue-600,#2563eb)}
+.stat-label{font:500 14px var(--font-display);color:var(--ink-500)}
+.stat-val{font:600 24px/1.15 var(--font-display);color:var(--ink-900);overflow-wrap:anywhere}
+.cards-row .stat>div:last-child{min-width:0}
+/* คลังพัสดุ */
+.tabs{margin-bottom:12px}
+.inv-low{color:var(--red-700,#b3261e)}
+.inv-pick select{width:100%;margin-top:6px;height:auto}
+.inv-sum{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin:4px 0 12px}
+.inv-sum>div{border:1px solid var(--ink-200);border-radius:8px;padding:8px 10px;min-width:0}
+.inv-sum b{display:block;font:600 20px/1.2 var(--font-display);overflow-wrap:anywhere}
+@media (max-width:520px){.stat-val{font-size:20px}.inv-sum{grid-template-columns:1fr 1fr}}
 /* A4 form */
 .rq{font-family:'Sarabun',sans-serif;color:#000;font-size:14px;line-height:1.5;max-width:180mm;margin:auto}
 .rq h2{font-size:17px;text-align:center;margin:4px 0}

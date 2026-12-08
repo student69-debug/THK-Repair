@@ -16,11 +16,31 @@
   const urlCache = new Map();
 
   const Store = window.Store = {
-    sb, profile: null, roles: new Set(), list: [], people: [],
+    sb, profile: null, roles: new Set(), list: [], people: [], items: [],
     user() { return this.profile; },
     isAdmin() { return !!this.profile && this.profile.role === 'admin'; },
     has(r) { return this.isAdmin() || this.roles.has(r); },
     staff() { return this.isAdmin() || this.roles.size > 0; },
+    keeper() { return this.has('storekeeper') || this.has('admin'); },
+    /* คลังพัสดุ (phase 2): items are small (≤ 3,000 rows), moves are read per item / job / month only */
+    async loadItems() {
+      const { data, error } = await sb.from('inv_items').select('id,code,name,category,unit,place,note,min_qty,qty,avg_cost,active,updated_at').order('code').limit(3000);
+      if (error) throw error;
+      this.items = data || [];
+    },
+    async moves(f) {
+      let q = sb.from('inv_moves').select('id,item_id,kind,qty,unit_cost,qty_after,request_id,ref,note,by_name,at').order('at', { ascending: false }).limit(f.limit || 3000);
+      if (f.item) q = q.eq('item_id', f.item);
+      if (f.request) q = q.eq('request_id', f.request);
+      if (f.from) q = q.gte('at', f.from);
+      if (f.to) q = q.lt('at', f.to);
+      const { data, error } = await q;
+      if (error) throw error;
+      return data || [];
+    },
+    async invSave(p) { const { data, error } = await sb.rpc('inv_item_save', { p }); if (error) throw error; return data; },
+    async invMove(p) { const { data, error } = await sb.rpc('inv_move', { p }); if (error) throw error; return data; },
+    async invImport(rows) { const { data, error } = await sb.rpc('inv_import', { p_rows: rows }); if (error) throw error; return data; },
     // signed links for <img data-pic="repair-files:path">, reused 50 minutes
     async signedUrls(bucket, paths) {
       const now = Date.now(), out = new Map(), need = [];
@@ -76,7 +96,7 @@
     const is = (p) => route === p || route.startsWith(p + '?');
     const a = (href, ic, label) => `<a href="#/${href}" class="${is(href) ? 'active' : ''}">${icon(ic)}<span>${esc(label)}</span></a>`;
     $('#nav').innerHTML = a('', 'layout-dashboard', 'หน้าแรก') + a('new', 'square-pen', 'แจ้งซ่อม') + a('mine', 'list', 'คำร้องของฉัน')
-      + (Store.staff() ? `<div class="nav-label">งานซ่อม</div>${Store.has('approver') ? a('approve', 'stamp', 'รออนุมัติ') : ''}${Store.has('technician') ? a('work', 'wrench', 'งานของช่าง') : ''}${a('all', 'folder-open', 'ทุกรายการ')}` : '')
+      + (Store.staff() ? `<div class="nav-label">งานซ่อม</div>${Store.has('approver') ? a('approve', 'stamp', 'รออนุมัติ') : ''}${Store.has('technician') ? a('work', 'wrench', 'งานของช่าง') : ''}${a('all', 'folder-open', 'ทุกรายการ')}${a('inv', 'package', 'คลังพัสดุ')}` : '')
       + (Store.isAdmin() ? `<div class="nav-label">ระบบ</div>${a('roles', 'users', 'ผู้ใช้และสิทธิ์')}` : '');
   }
   function setPage(title, html) {
@@ -103,6 +123,7 @@
     if (Store.has('approver') || Store.has('admin')) cards.push(card('อนุมัติแล้ว รอมอบหมายช่าง', L.filter((x) => x.status === 'approved').length, 'all?st=approved', 'tone-blue', 'user-plus'));
     if (Store.has('technician')) cards.push(card('งานของฉัน (ช่าง)', L.filter((x) => x.assign_to === me() && ['assigned', 'in_progress', 'waiting_procurement'].includes(x.status)).length, 'work', 'tone-green', 'wrench'));
     if (Store.staff()) cards.push(card('กำลังดำเนินการทั้งหมด', L.filter((x) => ['assigned', 'in_progress', 'waiting_procurement'].includes(x.status)).length, 'all?st=open', 'tone-navy', 'hammer'));
+    if (Store.keeper()) cards.push(card('พัสดุใกล้หมด / หมด', Store.items.filter(isLow).length, 'inv?low=1', 'tone-amber', 'triangle-alert'));
     const wait = L.filter(waitsOnMe);
     setPage('หน้าแรก', `<div class="page-head acts-only"><div class="actions"><a class="btn primary" href="#/new">${icon('plus')}แจ้งซ่อม</a></div></div>
       <div class="cards-row">${cards.join('')}</div>
@@ -231,6 +252,7 @@
     }
     if ((x.requester_id === me() && ['draft', 'pending_approval'].includes(x.status)) || (Store.has('admin') && !['completed', 'cancelled'].includes(x.status))) btns.push(b('cancel', 'ยกเลิกคำร้อง', 'ghost', 'ban'));
     if (x.status !== 'draft') btns.push(b('print', 'พิมพ์ / PDF', 'secondary', 'printer'));
+    const jobInv = Store.staff() && !['draft', 'pending_approval', 'rejected', 'cancelled'].includes(x.status);
     const signImg = (p, who) => (p ? `<div><div class="muted small">${esc(who)}</div>${pic(p, `class="rp-sign-img" alt="ลายมือชื่อ${esc(who)}"`)}</div>` : '');
     setPage(x.doc_no || 'ร่างคำร้อง', `<div class="page-head acts-only"><div class="actions" style="flex-wrap:wrap">${btns.join('')}</div></div>
       <div class="card"><div class="card-head"><h3>${icon((CAT[x.category] || [])[1] || 'wrench')} ${esc(catText(x.category))} · ${esc(x.doc_no || 'ร่าง')}</h3>${badge(x.status)}</div><div class="card-body"><div class="rp-kv">
@@ -249,9 +271,11 @@
       ${(x.after_photos || []).length ? `<h4>รูปหลังซ่อม</h4><div class="rp-photos">${x.after_photos.map((p) => pic(p)).join('')}</div>` : ''}
       <div class="rp-photos" style="margin-top:12px;gap:24px">${signImg(x.requester_sign, 'ผู้ขอรับบริการ')}${signImg(x.approve_sign, 'ผู้อนุมัติ')}${signImg(x.done_sign, 'ผู้ปฏิบัติงาน')}</div>
       </div></div>
+      ${jobInv ? `<div class="card" id="job-inv"><div class="card-head"><h3>${icon('package')} พัสดุที่เบิกใช้ในงานนี้</h3></div><div class="card-body muted">กำลังโหลด…</div></div>` : ''}
       <div class="card"><div class="card-head"><h3>${icon('history')} ประวัติการดำเนินการ</h3></div><div class="card-body"><ul class="rp-log">
         ${(x.log || []).slice().reverse().map((l) => `<li><b>${esc(ACT[l.action] || l.action)}</b> · ${esc(l.name || '')} · <span class="muted small">${fmtDate(l.at, true)}</span>${l.note ? `<div class="muted">${esc(l.note)}</div>` : ''}</li>`).join('')}</ul></div></div>`);
     $('#content').querySelectorAll('[data-act]').forEach((el) => el.addEventListener('click', () => doAct(x, el.dataset.act)));
+    if (jobInv) fillJobInv(x);
   }
 
   async function after(msg, id) { await Store.load(); UI.toast(msg, 'success'); render(); }
@@ -291,13 +315,19 @@
       }
       if (a === 'done') {
         let after_photos = [];
-        const row = (m = {}) => `<div class="row"><input class="input" data-k="name" maxlength="100" placeholder="วัสดุ" value="${esc(m.name || '')}"><input class="input" data-k="qty" inputmode="decimal" placeholder="จำนวน"><input class="input" data-k="unit" maxlength="20" placeholder="หน่วย"><input class="input" data-k="cost" inputmode="decimal" placeholder="บาท"><button type="button" class="btn ghost sm" data-rmrow aria-label="ลบแถว">✕</button></div>`;
+        // what was withdrawn from the store for this job (minus returns) fills the materials list; free rows can be added
+        let used = [];
+        try { used = jobUsage(await Store.moves({ request: x.id, limit: 500 })); } catch (e) { /* the store may not be installed yet: free rows only */ }
+        const r2 = (v) => String(Math.round(v * 100) / 100);
+        const total = used.reduce((s, u) => s + u.value, 0);
+        const row = (m = {}) => `<div class="row"><input class="input" data-k="name" maxlength="100" placeholder="วัสดุ" value="${esc(m.name || '')}"><input class="input" data-k="qty" inputmode="decimal" placeholder="จำนวน" value="${esc(m.qty || '')}"><input class="input" data-k="unit" maxlength="20" placeholder="หน่วย" value="${esc(m.unit || '')}"><input class="input" data-k="cost" inputmode="decimal" placeholder="บาท" value="${esc(m.cost || '')}"><button type="button" class="btn ghost sm" data-rmrow aria-label="ลบแถว">✕</button></div>`;
+        const rows0 = used.length ? used.map((u) => row({ name: (u.it ? u.it.name : 'พัสดุ').slice(0, 100), qty: r2(u.qty), unit: u.it ? u.it.unit : '', cost: u.value.toFixed(2) })).join('') : row();
         const d = UI.dialog({ title: 'บันทึกผลการซ่อม ' + x.doc_no, size: 'lg', submitLabel: 'บันทึกผลและปิดงาน',
           body: `<div class="form-grid">
             <div class="field full"><label>รายละเอียดการดำเนินงาน <span class="req">*</span></label><textarea class="input" name="work_note" rows="3" maxlength="2000" required minlength="3"></textarea></div>
             <div class="field"><label>ผลการซ่อม <span class="req">*</span></label><select class="select" name="result" required><option value="">— เลือก —</option>${Object.entries(RES).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
-            <div class="field"><label>ค่าใช้จ่ายจริง (บาท)</label><input class="input" name="cost" inputmode="decimal" pattern="[0-9]{1,8}(\\.[0-9]{1,2})?"></div>
-            <div class="field full rp-mat"><label>รายการวัสดุที่ใช้</label><div id="mat">${row()}</div><button type="button" class="btn ghost sm" id="mat-add">${icon('plus', 'i16')}เพิ่มแถว</button></div>
+            <div class="field"><label>ค่าใช้จ่ายจริง (บาท)</label><input class="input" name="cost" inputmode="decimal" pattern="[0-9]{1,8}(\\.[0-9]{1,2})?" value="${total > 0 ? total.toFixed(2) : ''}"></div>
+            <div class="field full rp-mat"><label>รายการวัสดุที่ใช้</label>${used.length ? `<div class="help">เติมจากพัสดุที่เบิกในระบบให้แล้ว ${used.length} รายการ (มูลค่าตามราคาเฉลี่ยของคลัง) · แก้ไขหรือเพิ่มของที่ซื้อเองได้</div>` : ''}<div id="mat">${rows0}</div><button type="button" class="btn ghost sm" id="mat-add">${icon('plus', 'i16')}เพิ่มแถว</button></div>
             <div class="field full"><label>รูปหลังซ่อม (ไม่เกิน 5 รูป)</label><div class="rp-photos" id="af-ph"></div><label class="btn secondary sm" style="margin-top:8px;width:max-content">${icon('camera', 'i16')}เพิ่มรูป<input type="file" accept="image/*" multiple hidden id="af-file"></label></div>
             ${signField('ผู้ปฏิบัติงาน')}</div>`,
           onSubmit: async (v) => {
@@ -358,6 +388,299 @@
     window.print();
   }
 
+  /* ================= คลังพัสดุ (phase 2) =================
+     Stock moves only through inv_move / inv_import in the database (row-locked, never below 0, every move logged).
+     Read: anyone with a repair role + Student Life admins. Buttons follow Store.keeper() / the assigned technician; the DB checks again. */
+  const ICAT = { ...CAT, GEN: ['วัสดุทั่วไป', 'package'] };
+  const KIND = { in: ['รับเข้า', 'b-success'], out: ['เบิก', 'b-warning'], return: ['คืน', 'b-info'], adjust: ['ปรับยอด', 'b-neutral'] };
+  const NUMRE = /^\d{1,9}(\.\d{1,2})?$/;
+  const n2 = (v) => Number(v || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
+  const baht = (v) => Number(v || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const isLow = (it) => it.active && Number(it.min_qty) > 0 && Number(it.qty) <= Number(it.min_qty);
+  const itemOf = (id) => Store.items.find((i) => i.id === id);
+  const docOf = (rid) => { const r = Store.list.find((x) => x.id === rid); return r ? r.doc_no || 'ร่าง' : 'งานซ่อม'; };
+  const numIn = (v) => String(v || '').replace(/,/g, '').trim();
+  const ymOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  const monthRange = (ym) => { const [y, m] = ym.split('-').map(Number); return [new Date(y, m - 1, 1).toISOString(), new Date(y, m, 1).toISOString()]; };
+  const monthOpts = (sel) => { const d = new Date(); d.setDate(1); const o = []; for (let i = 0; i < 12; i++) { const ym = ymOf(d); o.push(`<option value="${ym}" ${ym === sel ? 'selected' : ''}>${esc(d.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' }))}</option>`); d.setMonth(d.getMonth() - 1); } return o.join(''); };
+  const csvCell = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const csv = (rows) => rows.map((r) => r.map(csvCell).join(',')).join('\n');
+  const canJobMove = (x) => (x.assign_to === me() && ['assigned', 'in_progress', 'waiting_procurement'].includes(x.status))
+    || (Store.keeper() && ['approved', 'assigned', 'in_progress', 'waiting_procurement'].includes(x.status));
+
+  // net use of one job per item (withdrawals minus returns), valued at the cost recorded on each move
+  function jobUsage(mv) {
+    const m = new Map();
+    mv.filter((v) => v.kind === 'out' || v.kind === 'return').forEach((v) => {
+      const r = m.get(v.item_id) || { item_id: v.item_id, qty: 0, value: 0 };
+      r.qty -= Number(v.qty); r.value -= Number(v.qty) * Number(v.unit_cost);
+      m.set(v.item_id, r);
+    });
+    return [...m.values()].filter((r) => r.qty > 0.004).map((r) => ({ ...r, value: Math.round(r.value * 100) / 100, it: itemOf(r.item_id) }));
+  }
+
+  function movesTable(mv, withItem = true) {
+    if (!mv.length) return UI.empty('ยังไม่มีความเคลื่อนไหว', 'inbox');
+    return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>วันที่</th>${withItem ? '<th>พัสดุ</th>' : ''}<th>รายการ</th><th>จำนวน</th><th>คงเหลือ</th><th>งานซ่อม</th><th>ผู้ทำรายการ</th><th>หมายเหตุ</th></tr></thead><tbody>
+      ${mv.map((m) => { const it = itemOf(m.item_id) || {}; const q = Number(m.qty);
+        return `<tr><td>${fmtDate(m.at, true)}</td>${withItem ? `<td>${esc(it.code || '')}<div class="muted small">${esc(it.name || '')}</div></td>` : ''}
+        <td><span class="badge ${KIND[m.kind][1]}">${esc(KIND[m.kind][0])}</span></td><td>${q > 0 ? '+' : ''}${n2(q)} ${esc(it.unit || '')}</td><td>${n2(m.qty_after)}</td>
+        <td>${m.request_id ? `<a href="#/r/${esc(m.request_id)}">${esc(docOf(m.request_id))}</a>` : '-'}</td><td>${esc(m.by_name || '')}</td>
+        <td>${esc([m.ref, m.note].filter(Boolean).join(' · '))}</td></tr>`; }).join('')}</tbody></table></div>`;
+  }
+
+  let invSeq = 0;
+  async function invPage(q) {
+    if (!Store.staff()) return setPage('คลังพัสดุ', `<div class="card"><div class="card-body">${UI.empty('เฉพาะผู้ที่มีบทบาทในระบบแจ้งซ่อม', 'lock')}</div></div>`);
+    const seq = ++invSeq, tab = q.get('tab') || 'items', I = Store.items, act = I.filter((i) => i.active), k = Store.keeper();
+    const value = act.reduce((s, i) => s + Number(i.qty) * Number(i.avg_cost), 0);
+    const head = `<div class="page-head acts-only"><div class="actions" style="flex-wrap:wrap">
+        ${k ? `<button class="btn primary" data-inv="add">${icon('plus', 'i16')}เพิ่มพัสดุ</button><button class="btn green" data-inv="import">${icon('file-spreadsheet', 'i16')}นำเข้าจาก Excel</button><button class="btn amber" data-inv="general">${icon('package-minus', 'i16')}เบิกใช้ทั่วไป</button>` : ''}
+        <button class="btn blue" data-inv="csv">${icon('download', 'i16')}ส่งออกยอดคงเหลือ (CSV)</button></div></div>
+      <div class="cards-row">${card('รายการพัสดุ', act.length, 'inv', 'tone-navy', 'package')}${card('ใกล้หมด (ถึงจุดสั่งซื้อ)', act.filter(isLow).length, 'inv?low=1', 'tone-amber', 'triangle-alert')}
+        ${card('หมดคลัง', act.filter((i) => Number(i.qty) === 0).length, 'inv?out=1', 'tone-red', 'package-x')}${card('มูลค่าคงคลัง (บาท)', Math.round(value).toLocaleString('th-TH'), 'inv?tab=report', 'tone-green', 'wallet')}</div>
+      <div class="tabs" role="tablist">${[['items', 'รายการพัสดุ', ''], ['moves', 'ความเคลื่อนไหว', '?tab=moves'], ['report', 'รายงานประจำเดือน', '?tab=report']]
+        .map(([t, l, h]) => `<button type="button" role="tab" class="${tab === t ? 'on' : ''}" data-href="#/inv${h}">${l}</button>`).join('')}</div>`;
+    const bind = () => $('#content').querySelectorAll('[data-inv]').forEach((b) => b.addEventListener('click', () => invAct(b.dataset.inv, b.dataset.id)));
+
+    if (tab === 'items') {
+      const s = (q.get('q') || '').trim().toLowerCase(), cat = q.get('cat') || '', all = q.get('all') === '1';
+      let L = I.filter((i) => all || i.active);
+      if (cat) L = L.filter((i) => i.category === cat);
+      if (q.get('low') === '1') L = L.filter(isLow);
+      if (q.get('out') === '1') L = L.filter((i) => i.active && Number(i.qty) === 0);
+      if (s) L = L.filter((i) => [i.code, i.name, i.place, i.note].join(' ').toLowerCase().includes(s));
+      setPage('คลังพัสดุ', `${head}<div class="card"><div class="card-body"><form class="toolbar" id="iflt">
+          <div class="field grow"><label>ค้นหา</label><input class="input" name="q" value="${esc(q.get('q') || '')}" placeholder="รหัส ชื่อ ที่เก็บ"></div>
+          <div class="field"><label>ประเภท</label><select class="select" name="cat"><option value="">ทุกประเภท</option>${Object.entries(ICAT).map(([c, v]) => `<option value="${c}" ${c === cat ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></div>
+          <label class="chip" style="align-self:flex-end"><input type="checkbox" name="all" value="1" ${all ? 'checked' : ''}> แสดงที่เลิกใช้</label>
+        </form>${!I.length ? UI.empty(k ? 'ยังไม่มีพัสดุ · กด "เพิ่มพัสดุ" หรือ "นำเข้าจาก Excel"' : 'ยังไม่มีพัสดุในคลัง', 'package') : !L.length ? UI.empty('ไม่พบรายการ', 'search-x')
+          : `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>รหัส</th><th>ชื่อพัสดุ</th><th>ประเภท</th><th>คงเหลือ</th><th>จุดสั่งซื้อ</th><th>ที่เก็บ</th><th>ราคาเฉลี่ย</th><th></th></tr></thead><tbody>
+          ${L.map((i) => `<tr><td>${esc(i.code)}</td><td>${esc(i.name)}${i.active ? '' : ' <span class="badge b-neutral">เลิกใช้</span>'}</td><td>${esc(ICAT[i.category][0])}</td>
+            <td><b class="${isLow(i) ? 'inv-low' : ''}">${n2(i.qty)}</b> ${esc(i.unit)}${isLow(i) ? ` <span class="badge ${Number(i.qty) === 0 ? 'b-danger' : 'b-warning'}">${Number(i.qty) === 0 ? 'หมด' : 'ใกล้หมด'}</span>` : ''}</td>
+            <td>${Number(i.min_qty) ? n2(i.min_qty) : '-'}</td><td>${esc(i.place || '')}</td><td>${baht(i.avg_cost)}</td>
+            <td><button class="btn secondary sm" data-inv="view" data-id="${esc(i.id)}">${icon('eye', 'i16')}ดู</button></td></tr>`).join('')}</tbody></table></div>`}</div></div>`);
+      const f = $('#iflt');
+      const go = () => { const p = new URLSearchParams(); ['q', 'cat'].forEach((n) => { if (f[n].value) p.set(n, f[n].value); }); if (f.all.checked) p.set('all', '1'); ['low', 'out'].forEach((n) => { if (q.get(n)) p.set(n, q.get(n)); }); location.hash = `#/inv${p.toString() ? '?' + p : ''}`; };
+      f.cat.addEventListener('change', go); f.all.addEventListener('change', go);
+      f.addEventListener('submit', (e) => { e.preventDefault(); go(); });
+      return bind();
+    }
+
+    // moves / report: one month at a time, read when the tab opens
+    const ym = /^\d{4}-\d{2}$/.test(q.get('m') || '') ? q.get('m') : ymOf(new Date()), kind = KIND[q.get('k')] ? q.get('k') : '';
+    const bar = `<form class="toolbar" id="mflt"><div class="field"><label>เดือน</label><select class="select" name="m">${monthOpts(ym)}</select></div>
+      ${tab === 'moves' ? `<div class="field"><label>รายการ</label><select class="select" name="k"><option value="">ทุกรายการ</option>${Object.entries(KIND).map(([c, v]) => `<option value="${c}" ${c === kind ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></div>` : ''}
+      <button type="button" class="btn blue" data-inv="csvmoves" style="align-self:flex-end">${icon('download', 'i16')}ส่งออกเดือนนี้ (CSV)</button></form>`;
+    setPage('คลังพัสดุ', `${head}<div class="card"><div class="card-body">${bar}<div class="muted">กำลังโหลด…</div></div></div>`);
+    let mv;
+    try { const [from, to] = monthRange(ym); mv = await Store.moves({ from, to }); } catch (e) { if (seq === invSeq) UI.toast('โหลดไม่สำเร็จ: ' + e.message, 'error'); return; }
+    if (seq !== invSeq) return; // the person moved on
+    invPage.month = mv;
+    let body;
+    if (tab === 'moves') body = movesTable(kind ? mv.filter((m) => m.kind === kind) : mv);
+    else {
+      const val = (m) => Number(m.qty) * Number(m.unit_cost);
+      const ins = mv.filter((m) => m.kind === 'in'), use = mv.filter((m) => m.kind === 'out' || m.kind === 'return');
+      const inVal = ins.reduce((s, m) => s + val(m), 0), useVal = -use.reduce((s, m) => s + val(m), 0);
+      const byCat = {}; Object.keys(ICAT).forEach((c) => { byCat[c] = { inV: 0, useV: 0, stock: 0, n: 0 }; });
+      mv.forEach((m) => { const it = itemOf(m.item_id); if (!it) return; if (m.kind === 'in') byCat[it.category].inV += val(m); if (m.kind === 'out' || m.kind === 'return') byCat[it.category].useV -= val(m); });
+      act.forEach((i) => { byCat[i.category].stock += Number(i.qty) * Number(i.avg_cost); byCat[i.category].n += 1; });
+      const per = new Map(); use.forEach((m) => { const r = per.get(m.item_id) || { q: 0, v: 0 }; r.q -= Number(m.qty); r.v -= val(m); per.set(m.item_id, r); });
+      const top = [...per.entries()].filter(([, r]) => r.q > 0).sort((a, b) => b[1].v - a[1].v).slice(0, 10);
+      const jobs = new Set(use.filter((m) => m.request_id).map((m) => m.request_id));
+      body = `<div class="inv-sum"><div>รับเข้า<b>${baht(inVal)}</b><span class="muted small">${ins.length} ครั้ง · บาท</span></div><div>เบิกใช้ (สุทธิ)<b>${baht(useVal)}</b><span class="muted small">บาท</span></div>
+          <div>งานซ่อมที่เบิกพัสดุ<b>${jobs.size}</b><span class="muted small">งาน</span></div><div>มูลค่าคงคลังวันนี้<b>${baht(value)}</b><span class="muted small">บาท</span></div></div>
+        <h4>แยกตามประเภท</h4><div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>ประเภท</th><th>รายการ</th><th>รับเข้า (บาท)</th><th>เบิกใช้ (บาท)</th><th>คงคลัง (บาท)</th></tr></thead><tbody>
+          ${Object.entries(byCat).map(([c, r]) => `<tr><td>${esc(ICAT[c][0])}</td><td>${r.n}</td><td>${baht(r.inV)}</td><td>${baht(r.useV)}</td><td>${baht(r.stock)}</td></tr>`).join('')}</tbody></table></div>
+        <h4>พัสดุที่เบิกใช้มากที่สุด (ตามมูลค่า)</h4>${top.length ? `<div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>พัสดุ</th><th>จำนวน</th><th>มูลค่า (บาท)</th></tr></thead><tbody>
+          ${top.map(([id, r]) => { const it = itemOf(id) || {}; return `<tr><td>${esc(it.code || '')} · ${esc(it.name || '')}</td><td>${n2(r.q)} ${esc(it.unit || '')}</td><td>${baht(r.v)}</td></tr>`; }).join('')}</tbody></table></div>` : UI.empty('เดือนนี้ยังไม่มีการเบิก', 'inbox')}`;
+    }
+    setPage('คลังพัสดุ', `${head}<div class="card"><div class="card-body">${bar}${body}</div></div>`);
+    const f = $('#mflt');
+    const go = () => { const p = new URLSearchParams({ tab }); p.set('m', f.m.value); if (f.k && f.k.value) p.set('k', f.k.value); location.hash = '#/inv?' + p; };
+    f.m.addEventListener('change', go); if (f.k) f.k.addEventListener('change', go);
+    bind();
+  }
+
+  async function invAct(a, id) {
+    try {
+      if (a === 'view') return openItem(id);
+      if (a === 'add') return itemForm(null);
+      if (a === 'edit') return itemForm(itemOf(id));
+      if (a === 'import') return importDialog();
+      if (a === 'in' || a === 'adjust') return moveDialog(a, itemOf(id));
+      if (a === 'general') return moveDialog('general', id ? itemOf(id) : null);
+      const day = new Date().toISOString().slice(0, 10);
+      if (a === 'csv') {
+        return UI.download(`คลังพัสดุ-${day}.csv`, csv([['รหัส', 'ชื่อพัสดุ', 'ประเภท', 'หน่วย', 'คงเหลือ', 'จุดสั่งซื้อ', 'ราคาเฉลี่ย', 'มูลค่า', 'ที่เก็บ', 'สถานะ'],
+          ...Store.items.map((i) => [i.code, i.name, ICAT[i.category][0], i.unit, i.qty, i.min_qty, i.avg_cost, (Number(i.qty) * Number(i.avg_cost)).toFixed(2), i.place || '', i.active ? (isLow(i) ? 'ใกล้หมด' : 'ปกติ') : 'เลิกใช้'])]));
+      }
+      if (a === 'csvmoves') {
+        const mv = invPage.month || [];
+        return UI.download(`ความเคลื่อนไหวพัสดุ-${day}.csv`, csv([['วันที่', 'รหัส', 'ชื่อพัสดุ', 'รายการ', 'จำนวน', 'หน่วย', 'ราคาต่อหน่วย', 'คงเหลือหลังทำรายการ', 'งานซ่อม', 'อ้างอิง', 'หมายเหตุ', 'ผู้ทำรายการ'],
+          ...mv.map((m) => { const it = itemOf(m.item_id) || {}; return [fmtDate(m.at, true), it.code, it.name, KIND[m.kind][0], m.qty, it.unit, m.unit_cost, m.qty_after, m.request_id ? docOf(m.request_id) : '', m.ref || '', m.note || '', m.by_name || '']; })]));
+      }
+    } catch (err) { UI.toast(err.message, 'error'); }
+  }
+
+  async function openItem(id) {
+    const it = itemOf(id);
+    if (!it) return;
+    const k = Store.keeper(), kv = (l, v) => (v ? `<div>${esc(l)}</div><div>${v}</div>` : '');
+    const btn = (a, l, cls, ic) => `<button type="button" class="btn ${cls} sm" data-inv="${a}" data-id="${esc(it.id)}">${icon(ic, 'i16')}${l}</button>`;
+    const d = UI.dialog({ title: `${it.code} · ${it.name}`, size: 'lg', cancelLabel: 'ปิด',
+      body: `<div class="rp-kv">${kv('ประเภท', esc(ICAT[it.category][0]))}${kv('คงเหลือ', `<b class="${isLow(it) ? 'inv-low' : ''}">${n2(it.qty)}</b> ${esc(it.unit)}`)}
+        ${kv('จุดสั่งซื้อ', Number(it.min_qty) ? `${n2(it.min_qty)} ${esc(it.unit)}` : 'ไม่ได้ตั้ง')}${kv('ราคาเฉลี่ย', baht(it.avg_cost) + ' บาท / ' + esc(it.unit))}
+        ${kv('มูลค่าคงคลัง', baht(Number(it.qty) * Number(it.avg_cost)) + ' บาท')}${kv('ที่เก็บ', esc(it.place || ''))}${kv('หมายเหตุ', esc(it.note || ''))}${kv('สถานะ', it.active ? 'ใช้งาน' : 'เลิกใช้')}</div>
+        ${k ? `<div class="actions" style="flex-wrap:wrap;margin:12px 0">${btn('in', 'รับเข้า', 'green', 'package-plus')}${btn('general', 'เบิกใช้ทั่วไป', 'amber', 'package-minus')}${btn('adjust', 'ปรับยอด (ตรวจนับ)', 'blue', 'clipboard-check')}${btn('edit', 'แก้ไขข้อมูล', 'secondary', 'pencil')}</div>` : ''}
+        <h4>ประวัติ (200 รายการล่าสุด)</h4><div id="inv-hist" class="muted">กำลังโหลด…</div>` });
+    d.form.querySelectorAll('[data-inv]').forEach((b) => b.addEventListener('click', () => invAct(b.dataset.inv, it.id)));
+    try {
+      const mv = await Store.moves({ item: it.id, limit: 200 });
+      const h = d.form.querySelector('#inv-hist');
+      if (h) { h.classList.remove('muted'); h.innerHTML = movesTable(mv, false); UI.refreshIcons(); }
+    } catch (e) { const h = d.form.querySelector('#inv-hist'); if (h) h.textContent = 'โหลดประวัติไม่สำเร็จ: ' + e.message; }
+  }
+
+  function itemForm(it) {
+    UI.dialog({ title: it ? `แก้ไขพัสดุ ${it.code}` : 'เพิ่มรายการพัสดุ', submitLabel: 'บันทึก',
+      body: `<div class="form-grid">
+        <div class="field full"><label>ชื่อพัสดุ <span class="req">*</span></label><input class="input" name="name" maxlength="150" required value="${esc(it ? it.name : '')}" placeholder="เช่น หลอดไฟ LED 18W"></div>
+        <div class="field"><label>หน่วยนับ <span class="req">*</span></label><input class="input" name="unit" maxlength="20" required value="${esc(it ? it.unit : '')}" placeholder="เช่น หลอด ม้วน ชิ้น"></div>
+        <div class="field"><label>ประเภท</label><select class="select" name="category">${Object.entries(ICAT).map(([c, v]) => `<option value="${c}" ${(it ? it.category : 'GEN') === c ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></div>
+        <div class="field"><label>ที่เก็บ</label><input class="input" name="place" maxlength="100" value="${esc(it ? it.place || '' : '')}" placeholder="เช่น ห้องเก็บของ ชั้น 2"></div>
+        <div class="field"><label>จุดสั่งซื้อ (เหลือเท่านี้แล้วเตือน)</label><input class="input" name="min_qty" inputmode="decimal" pattern="[0-9,]{1,11}(\\.[0-9]{1,2})?" value="${esc(it && Number(it.min_qty) ? it.min_qty : '')}"></div>
+        <div class="field full"><label>หมายเหตุ</label><input class="input" name="note" maxlength="500" value="${esc(it ? it.note || '' : '')}"></div>
+        ${it ? `<label class="chip full"><input type="checkbox" name="active" ${it.active ? 'checked' : ''}> ยังใช้งานอยู่ (เอาติ๊กออก = เลิกใช้ ประวัติยังอยู่)</label>`
+          : `<div class="field full"><div class="notice info">${icon('info', 'i16')} ระบบออกรหัสให้เอง · ยอดเริ่มต้นเป็น 0 ใช้ "รับเข้า" หรือ "ปรับยอด" เพื่อใส่จำนวน</div></div>`}</div>`,
+      onSubmit: async (v) => {
+        await Store.invSave({ id: it ? it.id : '', name: v.name, unit: v.unit, category: v.category, place: v.place, min_qty: numIn(v.min_qty), note: v.note, active: it ? v.active === 'on' : true });
+        await Store.loadItems(); UI.toast('บันทึกพัสดุแล้ว', 'success'); render();
+      } });
+  }
+
+  /* in / adjust (one item), general withdrawal, or out / return for a repair job (item picker) */
+  function moveDialog(kind, it, job, used) {
+    const ret = kind === 'return', out = kind === 'out' || kind === 'general';
+    const opts = ret ? (used || []).filter((u) => u.it).map((u) => [u.it, `เบิกไป ${n2(u.qty)} ${u.it.unit}`])
+      : Store.items.filter((i) => i.active && (!out || Number(i.qty) > 0)).map((i) => [i, `เหลือ ${n2(i.qty)} ${i.unit}`]);
+    const picker = it ? `<div class="field full"><label>พัสดุ</label><div><b>${esc(it.code)} · ${esc(it.name)}</b> <span class="muted">คงเหลือ ${n2(it.qty)} ${esc(it.unit)}</span></div><input type="hidden" name="item_id" value="${esc(it.id)}"></div>`
+      : `<div class="field full inv-pick"><label>พัสดุ <span class="req">*</span></label>${opts.length > 8 ? '<input class="input" id="pk-f" placeholder="พิมพ์ค้นหา รหัส / ชื่อ">' : ''}
+        <select class="select" name="item_id" required size="${Math.min(8, Math.max(3, opts.length))}">${opts.map(([i, l]) => `<option value="${esc(i.id)}" data-s="${esc((i.code + ' ' + i.name).toLowerCase())}">${esc(i.code)} · ${esc(i.name)} (${esc(l)})</option>`).join('')}</select>
+        ${opts.length ? '' : `<div class="muted small">${ret ? 'งานนี้ยังไม่ได้เบิกพัสดุ' : 'ไม่มีพัสดุที่เบิกได้ (คงเหลือ 0 หรือยังไม่มีรายการ)'}</div>`}</div>`;
+    const T = { in: 'รับพัสดุเข้าคลัง', adjust: 'ปรับยอด (ตรวจนับ)', general: 'เบิกใช้ทั่วไป', out: `เบิกพัสดุสำหรับงาน ${job ? job.doc_no || '' : ''}`, return: `คืนพัสดุจากงาน ${job ? job.doc_no || '' : ''}` }[kind];
+    const qtyL = { in: 'จำนวนที่รับเข้า', adjust: 'ยอดที่นับได้จริง', general: 'จำนวนที่เบิก', out: 'จำนวนที่เบิก', return: 'จำนวนที่คืน' }[kind];
+    const num = (n, l, req, val = '') => `<div class="field"><label>${l} ${req ? '<span class="req">*</span>' : ''}</label><input class="input" name="${n}" inputmode="decimal" ${req ? 'required' : ''} value="${esc(val)}" pattern="[0-9,]{1,11}(\\.[0-9]{1,2})?"></div>`;
+    const d = UI.dialog({ title: T, submitLabel: { in: 'รับเข้า', adjust: 'บันทึกยอดใหม่', general: 'เบิก', out: 'เบิก', return: 'คืนเข้าคลัง' }[kind],
+      body: `<div class="form-grid">${picker}${num('qty', qtyL, true, kind === 'adjust' && it ? String(Number(it.qty)) : '')}
+        ${kind === 'in' ? `${num('unit_cost', 'ราคาต่อหน่วย (บาท)', false)}<div class="field full"><label>เลขที่ใบส่งของ / ผู้ขาย</label><input class="input" name="ref" maxlength="100"></div>` : ''}
+        <div class="field full"><label>${kind === 'adjust' ? 'เหตุผล (เช่น ตรวจนับประจำเดือน ของชำรุด)' : kind === 'general' ? 'เบิกไปใช้ทำอะไร' : 'หมายเหตุ'} ${kind === 'adjust' || kind === 'general' ? '<span class="req">*</span>' : ''}</label>
+          <textarea class="input" name="note" rows="2" maxlength="500" ${kind === 'adjust' || kind === 'general' ? 'required minlength="3"' : ''}></textarea></div></div>`,
+      onSubmit: async (v) => {
+        if (!v.item_id) throw new Error('เลือกพัสดุ');
+        const qty = numIn(v.qty), cost = numIn(v.unit_cost);
+        if (!NUMRE.test(qty)) throw new Error('จำนวนเป็นตัวเลขเท่านั้น (ทศนิยมได้ 2 ตำแหน่ง)');
+        if (cost && !NUMRE.test(cost)) throw new Error('ราคาต่อหน่วยเป็นตัวเลขเท่านั้น');
+        const r = await Store.invMove({ item_id: v.item_id, kind: kind === 'general' ? 'out' : kind, qty, unit_cost: cost, ref: v.ref || '', note: v.note || '', request_id: job ? job.id : '' });
+        await Store.loadItems();
+        const i2 = itemOf(v.item_id);
+        UI.toast(`บันทึกแล้ว · คงเหลือ ${n2(r.qty_after)} ${i2 ? i2.unit : ''}`, 'success'); render();
+      } });
+    const f = d.form.querySelector('#pk-f');
+    if (f) f.addEventListener('input', () => { const s = f.value.trim().toLowerCase(); d.form.querySelectorAll('select[name=item_id] option').forEach((o) => { o.hidden = !!s && !o.dataset.s.includes(s); }); });
+  }
+
+  async function fillJobInv(x) {
+    const box = $('#job-inv');
+    let mv;
+    try { mv = await Store.moves({ request: x.id, limit: 500 }); } catch (e) { if (box) box.querySelector('.card-body').textContent = 'โหลดไม่สำเร็จ: ' + e.message; return; }
+    const b2 = $('#job-inv');
+    if (!b2 || !location.hash.includes(x.id)) return;
+    const use = jobUsage(mv), can = canJobMove(x), total = use.reduce((s, u) => s + u.value, 0);
+    const body = b2.querySelector('.card-body');
+    body.classList.remove('muted');
+    body.innerHTML = `${can ? `<div class="actions" style="flex-wrap:wrap;margin-bottom:12px"><button type="button" class="btn amber" data-jinv="out">${icon('package-minus', 'i16')}เบิกพัสดุ</button>${use.length ? `<button type="button" class="btn blue" data-jinv="return">${icon('undo-2', 'i16')}คืนพัสดุ</button>` : ''}</div>` : ''}
+      ${use.length ? `<div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>พัสดุ</th><th>ใช้สุทธิ</th><th>มูลค่า (บาท)</th></tr></thead><tbody>
+        ${use.map((u) => `<tr><td>${esc(u.it ? `${u.it.code} · ${u.it.name}` : 'พัสดุ')}</td><td>${n2(u.qty)} ${esc(u.it ? u.it.unit : '')}</td><td>${baht(u.value)}</td></tr>`).join('')}
+        <tr><td><b>รวม</b></td><td></td><td><b>${baht(total)}</b></td></tr></tbody></table></div>` : `<div class="muted">ยังไม่ได้เบิกพัสดุจากคลังสำหรับงานนี้</div>`}
+      ${mv.length ? `<details style="margin-top:10px"><summary>ประวัติการเบิก / คืน (${mv.length})</summary>${movesTable(mv, true)}</details>` : ''}`;
+    body.querySelectorAll('[data-jinv]').forEach((bt) => bt.addEventListener('click', () => moveDialog(bt.dataset.jinv, null, x, use)));
+    UI.refreshIcons();
+  }
+
+  /* Excel import: header row found in the first 10 rows; any bad row = nothing is imported (the DB checks again) */
+  const ALIAS = { name: ['ชื่อพัสดุ', 'ชื่อวัสดุ', 'รายการพัสดุ', 'รายการ', 'ชื่อ', 'name'], unit: ['หน่วยนับ', 'หน่วย', 'unit'], category: ['ประเภท', 'หมวด', 'หมวดหมู่', 'category'],
+    place: ['ที่เก็บ', 'สถานที่เก็บ', 'place'], min_qty: ['จุดสั่งซื้อ', 'ขั้นต่ำ', 'จำนวนขั้นต่ำ', 'min'], qty: ['คงเหลือ', 'จำนวนคงเหลือ', 'ยอดคงเหลือ', 'จำนวน', 'qty'],
+    unit_cost: ['ราคาต่อหน่วย', 'ราคา/หน่วย', 'ราคา', 'unit_cost'] };
+  const norm = (s) => String(s ?? '').replace(/\s+/g, '').toLowerCase();
+  const catOf = (s) => (/แอร์|ปรับอากาศ|^air$/i.test(s) ? 'AIR' : /ไฟฟ้า|^elec$/i.test(s) ? 'ELEC' : /ประปา|^plumb$/i.test(s) ? 'PLUMB' : /สถานที่|อาคาร|^place$/i.test(s) ? 'PLACE' : 'GEN');
+  const fixNum = (v) => { const s = numIn(v); return /^\d+(\.\d+)?$/.test(s) ? String(Math.round(Number(s) * 100) / 100) : s; };
+  function parseInv(sheet) {
+    for (let h = 0; h < Math.min(10, sheet.length); h++) {
+      const hd = (sheet[h] || []).map(norm), col = {};
+      Object.entries(ALIAS).forEach(([key, al]) => { const i = hd.findIndex((c) => al.map(norm).includes(c)); if (i >= 0) col[key] = i; });
+      if (col.name == null || col.unit == null) continue;
+      const ok = [], bad = [], seen = new Set();
+      let skip = 0, dup = 0;
+      for (let r = h + 1; r < sheet.length; r++) {
+        const cell = (key) => (col[key] == null ? '' : String(sheet[r][col[key]] ?? '').trim());
+        const name = cell('name');
+        if (!name) { if ((sheet[r] || []).some((c) => String(c ?? '').trim())) skip++; continue; }
+        const row = { name, unit: cell('unit'), category: catOf(cell('category')), place: cell('place'), min_qty: fixNum(cell('min_qty')), qty: fixNum(cell('qty')) || '0', unit_cost: fixNum(cell('unit_cost')) };
+        const err = [];
+        if (!row.unit) err.push('ไม่มีหน่วยนับ');
+        if (name.length > 150) err.push('ชื่อยาวเกิน 150 ตัวอักษร');
+        if (row.unit.length > 20) err.push('หน่วยยาวเกิน 20 ตัวอักษร');
+        [['qty', 'คงเหลือ'], ['min_qty', 'จุดสั่งซื้อ'], ['unit_cost', 'ราคา']].forEach(([key, l]) => { if (row[key] && !NUMRE.test(row[key])) err.push(`${l} "${row[key]}" ไม่ใช่ตัวเลข`); });
+        const kk = norm(name) + '|' + norm(row.unit);
+        if (seen.has(kk)) dup++; seen.add(kk);
+        if (err.length) bad.push({ r: r + 1, name, err }); else ok.push(row);
+      }
+      return { ok, bad, skip, dup, header: h + 1 };
+    }
+    return null;
+  }
+  function importDialog() {
+    let res = null;
+    const d = UI.dialog({ title: 'นำเข้ารายการพัสดุจาก Excel', size: 'lg', submitLabel: 'นำเข้า',
+      body: `<div class="notice info">${icon('info', 'i16')} อ่านคอลัมน์: <b>ชื่อพัสดุ</b>, <b>หน่วย</b> (จำเป็น), ประเภท, ที่เก็บ, จุดสั่งซื้อ, คงเหลือ, ราคาต่อหน่วย ·
+          ชื่อ + หน่วยตรงกับที่มีอยู่แล้ว = ปรับยอดคงเหลือเป็นตามไฟล์ (บันทึกเป็น "ปรับยอด · นำเข้าจาก Excel") · ถ้ามีแถวผิดแม้แถวเดียว จะไม่นำเข้าเลย</div>
+        <div class="actions" style="flex-wrap:wrap;margin-top:12px"><label class="btn green">${icon('file-spreadsheet', 'i16')}เลือกไฟล์ (.xlsx .xls .csv)<input type="file" id="imp-f" accept=".xlsx,.xls,.csv" hidden></label>
+          <button type="button" class="btn secondary" id="imp-t">${icon('download', 'i16')}ดาวน์โหลดแม่แบบ</button></div><div id="imp-r" style="margin-top:12px"></div>`,
+      onSubmit: async () => {
+        if (!res) throw new Error('เลือกไฟล์ก่อน');
+        if (res.bad.length) throw new Error('แก้แถวที่ผิดในไฟล์ก่อน แล้วเลือกไฟล์ใหม่');
+        if (!res.ok.length) throw new Error('ไม่มีแถวที่นำเข้าได้');
+        if (res.ok.length > 3000) throw new Error('นำเข้าได้ครั้งละไม่เกิน 3,000 แถว');
+        const r = await Store.invImport(res.ok);
+        await Store.loadItems();
+        UI.toast(`นำเข้าแล้ว · เพิ่มใหม่ ${r.added} รายการ · ปรับยอด ${r.updated} รายการ`, 'success'); render();
+      } });
+    const out = d.form.querySelector('#imp-r');
+    d.form.querySelector('#imp-t').addEventListener('click', () => UI.download('แม่แบบนำเข้าพัสดุ.csv', csv([['ชื่อพัสดุ', 'หน่วย', 'ประเภท', 'ที่เก็บ', 'จุดสั่งซื้อ', 'คงเหลือ', 'ราคาต่อหน่วย'], ['หลอดไฟ LED 18W', 'หลอด', 'ไฟฟ้า', 'ห้องเก็บของ', '10', '25', '65']])));
+    d.form.querySelector('#imp-f').addEventListener('change', async (e) => {
+      const file = e.target.files[0]; e.target.value = '';
+      if (!file) return;
+      out.innerHTML = '<div class="muted">กำลังอ่านไฟล์…</div>'; res = null;
+      try {
+        const sheets = await UI.readSheets(file, true);
+        let p = null, sheetName = '';
+        for (const s of sheets) { p = parseInv(s.rows); if (p) { sheetName = s.name; break; } }
+        if (!p) { out.innerHTML = `<div class="notice warn">ไม่พบหัวตาราง "ชื่อพัสดุ" และ "หน่วย" ใน 10 แถวแรกของไฟล์นี้ (ใช้แม่แบบได้)</div>`; return; }
+        res = p;
+        const known = new Set(Store.items.map((i) => norm(i.name) + '|' + norm(i.unit)));
+        const old = p.ok.filter((r) => known.has(norm(r.name) + '|' + norm(r.unit))).length;
+        out.innerHTML = `<div class="inv-sum"><div>พร้อมนำเข้า<b>${p.ok.length}</b><span class="muted small">ใหม่ ${p.ok.length - old} · มีอยู่แล้ว ${old}</span></div>
+            <div>แถวที่ผิด<b class="${p.bad.length ? 'inv-low' : ''}">${p.bad.length}</b></div><div>ชื่อซ้ำในไฟล์<b>${p.dup}</b><span class="muted small">ใช้แถวล่าสุด</span></div><div>แถวไม่มีชื่อ (ข้าม)<b>${p.skip}</b></div></div>
+          <div class="muted small">ชีต "${esc(sheetName)}" · หัวตารางแถวที่ ${p.header}</div>
+          ${p.bad.length ? `<div class="notice warn" style="margin-top:8px">แก้แถวเหล่านี้ในไฟล์ก่อน แล้วเลือกไฟล์ใหม่:<ul>${p.bad.slice(0, 20).map((b) => `<li>แถวที่ ${b.r} · ${esc(b.name)} · ${esc(b.err.join(', '))}</li>`).join('')}</ul>${p.bad.length > 20 ? `และอีก ${p.bad.length - 20} แถว` : ''}</div>` : ''}
+          ${p.ok.length ? `<h4>ตัวอย่าง 5 แถวแรก</h4><div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>ชื่อพัสดุ</th><th>หน่วย</th><th>ประเภท</th><th>คงเหลือ</th><th>ราคา</th></tr></thead><tbody>
+            ${p.ok.slice(0, 5).map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.unit)}</td><td>${esc(ICAT[r.category][0])}</td><td>${esc(r.qty)}</td><td>${esc(r.unit_cost || '-')}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+      } catch (err) { out.innerHTML = `<div class="notice warn">${esc(err.message)}</div>`; }
+    });
+  }
+
   /* admin: who holds which repair role (Student Life admins only; the database checks) */
   async function rolesPage() {
     if (!Store.isAdmin()) return setPage('ผู้ใช้และสิทธิ์', `<div class="card"><div class="card-body">${UI.empty('เฉพาะผู้ดูแลระบบ', 'lock')}</div></div>`);
@@ -367,7 +690,7 @@
       sb.from('repair_roles').select('user_id,role')]);
     if (error) return UI.toast(error.message, 'error');
     const has = (u, r) => (rr || []).some((x) => x.user_id === u && x.role === r);
-    const R = [['approver', 'ผู้อนุมัติ'], ['technician', 'ช่าง'], ['admin', 'ผู้ดูแลระบบแจ้งซ่อม']];
+    const R = [['approver', 'ผู้อนุมัติ'], ['technician', 'ช่าง'], ['storekeeper', 'เจ้าหน้าที่พัสดุ'], ['admin', 'ผู้ดูแลระบบแจ้งซ่อม']];
     setPage('ผู้ใช้และสิทธิ์', `<div class="card"><div class="card-body"><div class="notice info">${icon('info', 'i16')} บัญชีเดียวกับ Student Life · ทุกคนแจ้งซ่อมได้ · ติ๊กบทบาทเพิ่มแล้วกดบันทึกในแถวนั้น (ผู้ดูแลระบบ Student Life เป็นผู้ดูแลระบบแจ้งซ่อมอยู่แล้ว)</div>
       <div class="toolbar"><div class="field grow"><label>ค้นหา</label><input class="input" id="rf" placeholder="ชื่อ / อีเมล"></div></div>
       <div class="tbl-wrap"><table class="tbl" id="rt"><thead><tr><th>ชื่อ</th>${R.map(([, l]) => `<th>${l}</th>`).join('')}<th></th></tr></thead><tbody>
@@ -386,8 +709,12 @@
   /* bell: things that wait on this person (from the list already loaded) */
   function bell() {
     const items = Store.list.filter(waitsOnMe), btn = $('.bell-btn'), box = $('#bell-box');
-    btn.querySelector('.bell-n').textContent = items.length ? String(items.length) : '';
-    box.innerHTML = `<div class="bell-head">รอคุณดำเนินการ</div>${items.length ? items.slice(0, 30).map((x) => `<a class="bell-item" href="#/r/${esc(x.id)}">${icon('wrench', 'i16')}<span>${esc(x.doc_no || 'ร่าง')} · ${esc(ST[x.status][0])} · ${esc(x.item)}</span></a>`).join('') : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}`;
+    const low = Store.keeper() ? Store.items.filter(isLow) : [];
+    const n = items.length + (low.length ? 1 : 0);
+    btn.querySelector('.bell-n').textContent = n ? String(n) : '';
+    box.innerHTML = `<div class="bell-head">รอคุณดำเนินการ</div>${low.length ? `<a class="bell-item" href="#/inv?low=1">${icon('triangle-alert', 'i16')}<span>พัสดุใกล้หมด / หมด ${low.length} รายการ · ควรสั่งซื้อ</span></a>` : ''}
+      ${items.slice(0, 30).map((x) => `<a class="bell-item" href="#/r/${esc(x.id)}">${icon('wrench', 'i16')}<span>${esc(x.doc_no || 'ร่าง')} · ${esc(ST[x.status][0])} · ${esc(x.item)}</span></a>`).join('')}
+      ${n ? '' : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}`;
   }
 
   function render() {
@@ -399,6 +726,7 @@
     if (path === 'new') return form(null);
     if (['mine', 'approve', 'work', 'all'].includes(path)) return listPage(path, q);
     if (path === 'roles') return rolesPage();
+    if (path === 'inv') return invPage(q);
     return home();
   }
 
@@ -434,14 +762,18 @@
       if (!p || ['pending', 'parent', 'security', 'none'].includes(p.role)) return signInScreen(p && p.role === 'pending' ? 'บัญชีนี้รอผู้ดูแลอนุมัติใน Student Life' : 'บัญชีนี้ใช้ระบบแจ้งซ่อมไม่ได้ (เฉพาะครู / บุคลากร)');
       Store.profile = { ...p, name: p.name || p.email };
       Store.roles = new Set((rr || []).map((r) => r.role));
-      await Store.load();
+      // the store list only for people with a repair role; a failure (e.g. before the inventory migration) leaves it empty
+      await Promise.all([Store.load(), Store.staff() ? Store.loadItems().catch(() => { Store.items = []; }) : null]);
       $('#gate').hidden = true; document.querySelector('.shell').hidden = false;
       $('#user-name').textContent = Store.profile.name;
       render();
     } catch (e) { signInScreen('เชื่อมต่อฐานข้อมูลไม่ได้: ' + (e.message || e)); }
   }
-  window.addEventListener('hashchange', render);
+  // a link inside a dialog (e.g. a job in an item's history) leaves the dialog behind: close it on every page change
+  window.addEventListener('hashchange', () => { $('#dialog-root').innerHTML = ''; document.body.classList.remove('modal-open'); render(); });
   document.addEventListener('click', (e) => {
+    const tab = e.target.closest('.tabs [data-href]');
+    if (tab) { location.hash = tab.dataset.href; return; }
     const t = e.target.closest('[data-action]');
     if (t && t.dataset.action === 'toggle-nav') document.querySelector('.shell').classList.toggle('nav-open');
     if (t && t.dataset.action === 'bell') { e.stopPropagation(); $('#bell-box').hidden = !$('#bell-box').hidden; return; }
@@ -451,11 +783,15 @@
   // new work from other people: reload the list every 60 s while the tab is shown, redraw when nothing is being typed
   setInterval(async () => {
     if (document.hidden || !Store.profile || $('#dialog-root').innerHTML || location.hash.match(/^#\/(new|edit)/)) return;
-    const before = JSON.stringify(Store.list.map((x) => [x.id, x.status, x.updated_at]));
-    try { await Store.load(); } catch (e) { return; }
-    if (JSON.stringify(Store.list.map((x) => [x.id, x.status, x.updated_at])) !== before) render();
+    const sig = () => JSON.stringify([Store.list.map((x) => [x.id, x.status, x.updated_at]), Store.items.map((i) => [i.id, i.qty, i.updated_at])]);
+    const before = sig();
+    // the store list only while its page or a job is open (other people's withdrawals); the bell uses what was loaded last
+    const inv = Store.staff() && /^#\/(inv|r\/)/.test(location.hash);
+    try { await Promise.all([Store.load(), inv ? Store.loadItems() : null]); } catch (e) { return; }
+    // the moves / report tabs read a month on every draw: leave them alone
+    if (sig() !== before && !/tab=(moves|report)/.test(location.hash)) render();
   }, 60000);
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
-  window.Repair = { _test: { waitsOnMe, CAT, ST } };
+  window.Repair = { _test: { waitsOnMe, CAT, ST, parseInv, jobUsage, isLow } };
   boot();
 })();

@@ -79,7 +79,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261208b`.
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261208c`.
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
@@ -95,6 +95,43 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 "GeneralAffairs" logo sent by the owner (original not in the repo). `img/favicon.png` 64 px, `img/apple-touch-icon.png` 180 px, `img/logo.png` 256 px =
 the emblem only (word mark cut off, white margin; used in the sidebar circle and the print header); `img/logo-full.png` 400×317 = the whole logo on the sign-in card.
 Made with PowerShell System.Drawing (no Pillow on the owner's PC). Commit a85e829.
+
+## Phase 2: คลังพัสดุ (8 Dec 2026, evening)
+
+Owner: "ทำต่อ" → chose phase 2 (inventory); answers: **materials / spare parts only** (no ครุภัณฑ์ register), **technicians withdraw by
+themselves** for their own assigned job, **an Excel list of the current stock exists** (to be imported by the storekeeper / admin in the browser,
+never through the chat); then "ทำหน้าเว็บคลังพัสดุต่อเลย". Design: `docs/specs/2026-12-08-thk-inventory-design.md`.
+
+- **Database** `db/migrations/20261208140000_inventory_app.sql` — **NOT applied yet** (tested in a rolled-back transaction on the real project:
+  26 / 26 PASS with `db/tests/inventory_check.sql`; checked afterwards that nothing stayed). Contents:
+  - role **`storekeeper`** (เจ้าหน้าที่พัสดุ) added to `repair_roles` (check constraint + `repair_set_roles` + Thai label); `private.inv_keeper()` = storekeeper or repair admin.
+  - `public.inv_items` (code `<AIR|ELEC|PLUMB|PLACE|GEN>-nnnn` from `private.inv_counters`, name + unit unique case-insensitive, min_qty, qty, avg_cost, active)
+    and `public.inv_moves` (kind in / out / return / adjust, signed qty, unit_cost, qty_after, request_id, ref, note, by). Select only for
+    authenticated; read = any repair role, Student Life admin, executive; ordinary staff 0 rows; `zz_readonly_guard` on both; nothing for anon.
+  - Writes only via `inv_item_save(p)`, `inv_move(p)`, `inv_import(rows)` (definer, `search_path ''`), all through `private.inv_apply`:
+    item row locked, **stock never below 0**, moving average cost on receipts, every move logged, one push "พัสดุใกล้หมด" to storekeepers
+    (else admins) when an item first drops to its minimum. in / adjust / general withdrawal / import = storekeeper or admin;
+    out / return for a job = its assigned technician (assigned / in_progress / waiting) or storekeeper / admin (also approved);
+    return ≤ what that job took; adjust needs a reason; import = all rows or nothing (≤ 3,000), matched by name + unit, stock set by one 'adjust' move.
+  - Nothing is ever deleted: an item is switched off (`active` false), its history stays.
+- **Site** (js/repair.js, css/repair.css, `?v=20261208c`): menu **คลังพัสดุ** (`#/inv`, anyone with a repair role): cards (รายการ / ใกล้หมด / หมด / มูลค่า)
+  → tabs รายการพัสดุ (search, type, show switched-off) · ความเคลื่อนไหว (one month, kind filter) · รายงานประจำเดือน (received / used value,
+  per type, top 10 used, jobs) + CSV exports; item dialog (details, history 200, buttons รับเข้า / เบิกใช้ทั่วไป / ปรับยอด / แก้ไข for keepers);
+  Excel import dialog (template download, preview: ready / new / existing / bad rows / duplicate names / blank; header found in the first 10 rows,
+  aliases in `ALIAS`). Job page: card "พัสดุที่เบิกใช้ในงานนี้" (net use per item, value, history) with เบิกพัสดุ / คืนพัสดุ; the close-job form
+  fills "วัสดุที่ใช้" and the cost from the net withdrawals (editable; free rows for things bought on the spot). Bell + home card: low stock for keepers.
+  Roles page: column เจ้าหน้าที่พัสดุ. Items load at sign-in for repair-role holders (≤ 3,000 rows); moves only per item / job / month;
+  the 60 s refresh reloads items only on `#/inv` or a job page. Before the migration the site still works (items list empty).
+  Also fixed: the number cards' classes (`stat-ic`, `stat-label`, `stat-val`, `tone-*`) had no CSS — phase-1 home cards were unstyled.
+- **Checked:** headless Edge with a fake database (made-up data) at 375 (iframe) / 768 / 1280 px: 13 pages and dialogs, no JS error,
+  page never wider than the screen, no button outside it; screenshots looked right; submit payloads (job withdrawal, adjust needs a reason)
+  and the Excel parser (header row 3, commas, 2 decimals, type words, missing unit / word as number refused, duplicates, blank rows).
+  `node --check` not run (no Node on this PC); the browser loaded the file without errors.
+- **Not tried:** real accounts, a real Excel file, a real push. **Not built:** item photos, barcodes / QR, several stores, lots / expiry,
+  purchase requests (phase 3 will start from the low-stock list).
+- **To ship:** apply the migration (SQL Editor, or `apply_migration`), then push the site (this PC had no Git on 8 Dec 2026: install
+  Git for Windows + sign in to GitHub), then the admin ticks เจ้าหน้าที่พัสดุ for someone on ผู้ใช้และสิทธิ์ and imports the Excel list.
+  Copy the migration to the owner's `D:\Ai\claude\db\migrations\` and add a section for it to `security/security-check.sql`.
 
 ## State on 8 Dec 2026 and what is open
 
