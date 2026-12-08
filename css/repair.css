@@ -50,27 +50,30 @@
 .rq .pics img{width:110px;height:82px;object-fit:cover}
 @media print{@page{size:A4;margin:10mm}}
 /* the school's paper form (8 Dec 2026) */
-.rq2{position:relative;font-size:14.5px;line-height:1.55}
+@font-face{font-family:"TH Sarabun New";src:url("../fonts/THSarabunNew.ttf?v=20261208h") format("truetype");font-weight:400;font-display:block}
+@font-face{font-family:"TH Sarabun New";src:url("../fonts/THSarabunNew-Bold.ttf?v=20261208h") format("truetype");font-weight:700;font-display:block}
+.rq2,.rq2 *{font-family:"TH Sarabun New","TH SarabunPSK","Sarabun",sans-serif;color:#000}
+.rq2{position:relative;font-size:16pt;line-height:1.18}
 .rq2 p{margin:2px 0}
 .rq2 .docno{position:absolute;top:0;right:0;border:1px solid #000;padding:4px 12px;min-width:120px;text-align:center}
-.rq2 .logo{text-align:center}.rq2 .logo img{width:58px;height:58px;object-fit:contain}
-.rq2 h2{text-decoration:underline;font-size:16.5px;line-height:1.5;margin:4px 0 8px}
+.rq2 .logo{text-align:center}.rq2 .logo img{width:56px;height:56px;object-fit:contain}
+.rq2 h2{text-decoration:underline;font-size:18pt;font-weight:700;line-height:1.3;margin:2px 0 6px}
 .rq2 .r{text-align:right}.rq2 .ind{text-indent:48px}
-.rq2 .dot{display:inline-block;border-bottom:1px dotted #000;padding:0 6px;text-indent:0;color:#1b2a7a;min-height:1.4em;vertical-align:bottom;overflow-wrap:anywhere}
-.rq2 table.rqg{width:100%;table-layout:fixed}.rq2 table.rqg th{text-align:center}
-.rq2 table.rqg td{height:215px}
-.rq2 .photo{border:1px solid #000;height:128px;width:76%;margin:4px auto;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.rq2 .dot{display:inline-block;border-bottom:1px dotted #000;padding:0 6px;text-indent:0;vertical-align:baseline;overflow-wrap:anywhere}
+.rq2 table.rqg{width:100%;table-layout:fixed}.rq2 table.rqg th{text-align:center;font-weight:700}
+.rq2 table.rqg td{height:165px}
+.rq2 .photo{border:1px solid #000;height:104px;width:76%;margin:2px auto;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .rq2 .photo img{max-width:100%;max-height:100%;object-fit:contain}
-.rq2 .muted2{color:#444;font-size:13px}
-.rq2 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:10px}
+.rq2 .muted2{font-size:14pt}
+.rq2 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:6px}
 .rq2 .sg{text-align:center}.rq2 .sg.l{text-align:left;padding-left:60px}
 .rq2 .sg{white-space:nowrap}.rq2 .sg .dot{white-space:normal}
-.rq2 .sl{display:inline-flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:140px;min-height:40px;border-bottom:1px dotted #000;vertical-align:bottom;color:#1b2a7a}
+.rq2 .sl{display:inline-flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:140px;min-height:36px;border-bottom:1px dotted #000;vertical-align:-3px}
 .rq2 .sl img{height:38px;max-width:160px;object-fit:contain}
-.rq2 .tiny{font-size:11px;color:#333}
+.rq2 .tiny{font-size:12pt}
 .rq2 .box{display:inline-block;width:14px;height:14px;border:1px solid #000;line-height:12px;text-align:center;margin-right:6px;font-size:12px}
-.rq2 .sec2{font-weight:700;margin-top:10px}
-.rq2 .foot{font-size:12.5px;margin-top:12px}
+.rq2 .sec2{font-weight:700;margin-top:6px}
+.rq2 .foot{font-size:13pt;margin-top:6px}
 .rq2 .after{break-before:page;margin-top:12px}
 
 /* sign-in page in the Student Life look, without the left picture panel (8 Dec 2026) */

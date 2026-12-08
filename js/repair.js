@@ -90,14 +90,22 @@
   const HEADS = ['งานสาธารณูปโภค (ส่วนกลาง)', 'นายปวรุตม์ จันทวงศ์ (อ.1)', 'นางสาวศิรินันท์ ทัพสมุทร (อ.2)', 'นางสาวศศิรัศม์ รักชาติ (อ.3 ช.2-3)',
     'นางสาวกันยากร รัตนนันท์พงษ์ (อ.3 ช.4-6)', 'นายดนุพล ยิ้มมี (อ.5)', 'นางสาวธนภรณ์ แก้วเลื่อนมา (อ.6)', 'นายประวัติ นวมแสง (อ.7)',
     'นางสาวชัญญา จารุเนตร (อ.8 ช.1-2)', 'นางสาวสิรินทรา ช่วงชู (อ.8 ช.3-4)', 'นายกำพู อักษร (อ.9)', 'นางศรัญญา โม้ทอง (อ.ชค)', 'นายภาณุวัฒน์ พรหมทัศน์ (โรงฝึกงาน)'];
-  const POSITIONS = ['นักเรียน', 'ครู', 'ครูผู้ช่วย', 'ผู้บริหาร', 'บุคลากร'];
+  const POSITIONS = ['ครู', 'ครูผู้ช่วย', 'ผู้บริหาร', 'บุคลากร'];
   const DEPTS = ['กลุ่มสาระการเรียนรู้วิทยาศาสตร์และเทคโนโลยี', 'กลุ่มสาระการเรียนรู้เทคโนโลยีคอมพิวเตอร์', 'กลุ่มสาระการเรียนรู้สังคมศึกษาฯ', 'กลุ่มสาระการเรียนรู้การงานอาชีพ',
     'กลุ่มสาระการเรียนรู้คณิตศาสตร์', 'กลุ่มสาระการเรียนรู้ภาษาไทย', 'กลุ่มสาระการเรียนรู้สุขศึกษาฯ', 'กลุ่มสาระการเรียนรู้ศิลปะ', 'กลุ่มสาระการเรียนรู้ภาษาต่างประเทศ',
     'กลุ่มสาระการเรียนรู้ภาษาต่างประเทศที่สอง', 'ฝ่ายบริหารงานวิชาการ', 'ฝ่ายบริหารงานบุคคลและกิจการนักเรียน', 'ฝ่ายบริหารงานงบประมาณ', 'ฝ่ายบริหารงานทั่วไป',
-    'สำนักงานอำนวยการ', 'กลุ่มงานสนับสนุน', 'งานห้องสมุด', 'งานกิจการนักเรียน', 'งานพยาบาล', 'งานประชาสัมพันธ์', 'นักเรียนอาสาตัวแทน'];
+    'สำนักงานอำนวยการ', 'กลุ่มงานสนับสนุน', 'งานห้องสมุด', 'งานกิจการนักเรียน', 'งานพยาบาล', 'งานประชาสัมพันธ์'];
   const BUILDINGS = ['อาคาร 1', 'อาคาร 2', 'อาคาร 3', 'อาคาร 5', 'อาคาร 6', 'อาคาร 7', 'อาคาร 8', 'อาคาร 9', 'อาคารชั่วคราว', 'โรงฝึกงาน', 'นอกอาคารเรียน'];
   // printed on the form: the work head per type of job, and the deputy who approves (as on the school's paper form)
   const WORK_HEAD = { AIR: 'สาธารณูปโภค (เครื่องปรับอากาศ)', ELEC: 'สาธารณูปโภค (อุปกรณ์ไฟฟ้า)', PLUMB: 'สาธารณูปโภค (ประปา)', PLACE: 'สาธารณูปโภค (อาคารสถานที่)' };
+  // choosing a building head fills อาคาร (owner, 8 Dec 2026): the code in brackets names the building; the central team = outside the buildings
+  const HEAD_BUILDING = (h) => {
+    if (/ส่วนกลาง/.test(h)) return 'นอกอาคารเรียน';
+    if (/โรงฝึกงาน/.test(h)) return 'โรงฝึกงาน';
+    if (/\(อ\.ชค\)/.test(h)) return 'อาคารชั่วคราว';
+    const m = String(h || '').match(/\(อ\.(\d)/);
+    return m && BUILDINGS.includes('อาคาร ' + m[1]) ? 'อาคาร ' + m[1] : '';
+  };
   const DEPUTY = ['นางสาวอรอนงค์ ครองพงษ์', 'รองผู้อำนวยการ กลุ่มบริหารทั่วไป'];
   // a <select> of a list; a saved value that is no longer in the list stays as its own option so nothing is lost
   const opts = (list, cur) => `<option value="">— เลือก —</option>${(cur && !list.includes(cur) ? [cur, ...list] : list).map((o) => `<option value="${esc(o)}" ${o === cur ? 'selected' : ''}>${esc(o)}</option>`).join('')}`;
@@ -217,6 +225,7 @@
         <button type="submit" class="btn primary">${icon('send', 'i16')}ส่งคำร้อง</button></div>
     </div></form>`);
     const f = $('#rq-form'), pad = signPad(f);
+    f.building_head.addEventListener('change', () => { const b = HEAD_BUILDING(f.building_head.value); if (b) f.building.value = b; });
     const drawPh = () => { $('#rq-ph').innerHTML = photos.map((p, i) => `<span class="rp-ph">${pic(p)}<button type="button" data-rm="${i}" aria-label="เอารูปออก">✕</button></span>`).join('') || '<span class="muted small">ยังไม่มีรูป</span>';
       $('#rq-ph').querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => { photos.splice(Number(b.dataset.rm), 1); drawPh(); })); UI.hydratePhotos($('#rq-ph')); };
     drawPh();
@@ -412,7 +421,7 @@
     const ok = x.approve_at && x.status !== 'rejected', no = x.status === 'rejected';
     return `<div class="rq rq2">
       <div class="docno">${esc(x.doc_no || 'ร่าง')}</div>
-      <div class="logo"><img src="img/logo.png?v=20261208g" alt=""></div>
+      <div class="logo"><img src="img/school-logo.png?v=20261208h" alt=""></div>
       <h2>ใบคำร้องขอดำเนินการซ่อมงานอาคารสถานที่ และงานสาธารณูปโภค<br>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</h2>
       <p class="r">วันที่ ${dot(th({ day: 'numeric' }), '40px')} เดือน ${dot(th({ month: 'long' }), '90px')} พ.ศ. ${dot(th({ year: 'numeric' }).replace(/[^0-9]/g, ''), '50px')}</p>
       <p>เรียน ผู้อำนวยการ โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p>
@@ -424,7 +433,7 @@
         <td><p>หมายเลขครุภัณฑ์ (ถ้ามี) ${dot(x.asset_no, '150px')}</p><p>หมายเลขห้อง ${dot(x.room, '60px')} อาคาร ${dot(x.building, '70px')}</p>
           <p>บริเวณสถานที่ ${dot(x.place, '170px')}</p><p>อาการที่ต้องแก้ไข</p><p>${dot(x.symptom, '95%')}</p></td></tr></table>
       <div class="two">
-        <div class="sg">ลงชื่อ <span class="sl">${signAt(x.requester_sign)}<span>${esc(x.requester_name || '')}</span></span> ผู้ขอรับบริการ
+        <div class="sg">ลงชื่อ <span class="sl">${signAt(x.requester_sign)}</span> ผู้ขอรับบริการ<div>(${dot(x.requester_name, '180px')})</div>
           <div class="tiny">${dr ? 'DR : ' + esc(dr) : ''}</div></div>
         <div class="sg">ลงชื่อ <span class="sl"></span> หัวหน้าอาคาร/งาน<div>(${dot(x.building_head, '180px')})</div></div>
       </div>
@@ -440,14 +449,27 @@
       ${(x.after_photos || []).length ? `<div class="after"><p>รูปหลังซ่อม</p><div class="pics">${x.after_photos.map((p) => pic(p, 'alt=""')).join('')}</div></div>` : ''}
     </div>`;
   }
+  // e.g. "ศิริชัยชาญ ณ สงขลา 08_12_2026 09_13_59" (Bangkok time of sending; characters a file name may not hold are removed)
+  function pdfName(x) {
+    const at = new Date(x.submitted_at || x.created_at || Date.now());
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
+      .formatToParts(at).map((q) => [q.type, q.value]));
+    const name = String(x.requester_name || 'แจ้งซ่อม').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return `${name} ${p.day}_${p.month}_${p.year} ${p.hour === '24' ? '00' : p.hour}_${p.minute}_${p.second}`;
+  }
   async function printForm(x) {
     const html = formHtml(x);
     const sheet = $('#print-sheet');
     sheet.innerHTML = html;
     await UI.hydratePhotos(sheet);
     await Promise.all([...sheet.querySelectorAll('img')].map((i) => (i.complete ? 0 : new Promise((ok) => { i.onload = i.onerror = ok; }))));
+    // TH Sarabun New is loaded only for the form: wait for it so the print is not in the fallback font
+    try { await Promise.all([document.fonts.load('16pt "TH Sarabun New"'), document.fonts.load('bold 16pt "TH Sarabun New"')]); } catch (e) { /* print anyway */ }
+    // "Save as PDF" names the file after the page title: requester + request time, like the school's old files (owner, 8 Dec 2026)
+    const title = document.title;
+    document.title = pdfName(x);
     document.body.classList.add('printing-sheet');
-    const done = () => { document.body.classList.remove('printing-sheet'); sheet.innerHTML = ''; window.removeEventListener('afterprint', done); };
+    const done = () => { document.body.classList.remove('printing-sheet'); sheet.innerHTML = ''; document.title = title; window.removeEventListener('afterprint', done); };
     window.addEventListener('afterprint', done);
     window.print();
   }
@@ -974,6 +996,6 @@
     if (sig() !== before && !/tab=(moves|report)/.test(location.hash)) render();
   }, 60000);
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
-  window.Repair = { _test: { waitsOnMe, CAT, ST, parseInv, jobUsage, isLow, formHtml } };
+  window.Repair = { _test: { waitsOnMe, CAT, ST, parseInv, jobUsage, isLow, formHtml, pdfName, HEAD_BUILDING } };
   boot();
 })();

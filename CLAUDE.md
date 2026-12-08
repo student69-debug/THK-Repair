@@ -88,7 +88,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261208g` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261208h` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
@@ -183,6 +183,16 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
   "รองผู้อำนวยการ กลุ่มบริหารทั่วไป", หมายเหตุ ๑–๒; after-photos on a second page. Checked: Edge print-to-PDF = 1 A4 page with sample data.
   **(call)** WORK_HEAD texts for AIR / PLUMB / PLACE and the fixed deputy name are Claude's guesses from the one example (ELEC); the sample's work-head person
   (named on the paper) is not printed — the technician who closed the job is. Change the constants if the owner says otherwise. Note: never name a class `.grid` inside the print (styles.css `.grid` = the card grid).
+- **Round 2, the same day (owner: building auto-fill, no student choices, TH Sarabun, school logo, signature layout, file name; ?v=20261208h):**
+  choosing หัวหน้าอาคาร/งาน fills อาคาร (`HEAD_BUILDING`: the code in brackets → อ.1–อ.9 = อาคาร n, อ.ชค = อาคารชั่วคราว, โรงฝึกงาน, ส่วนกลาง = นอกอาคารเรียน;
+  still editable); ตำแหน่ง has no นักเรียน and the department list has no นักเรียนอาสาตัวแทน (old saved values still show through `opts()`).
+  Print: font **TH Sarabun New 16pt, all black** — the two .ttf files are bundled in `fonts/` (copied from this PC's installed fonts; SIPA's free Thai national font,
+  redistribution allowed) and loaded only by `.rq2` (printForm waits for `document.fonts.load`); logo = the school emblem `img/school-logo.png` (240 px, from the
+  picture the owner sent); the requester block is laid out like the head's: ลงชื่อ ……(signature)…… ผู้ขอรับบริการ / (name) / DR : dd/mm/yyyy hh:mm:ss.
+  **PDF file name** = `pdfName(x)` = "<requester name> dd_mm_yyyy hh_mm_ss" (Bangkok time of sending, CE year, like the school's old files), set as document.title
+  while printing (Chrome / Edge "Save as PDF" uses it; restored on afterprint). Checked: Edge print-to-PDF = 1 A4 page in THSarabunNew; 13 / 13 heads map to the
+  right building. Not checked: Safari / iPhone print (they may ignore the title for the file name).
+
 ## State on 8 Dec 2026 and what is open
 
 - Done and live: phase 1 (commit 3ac506b) + logo (a85e829). DB installed and checked.
