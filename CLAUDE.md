@@ -1,0 +1,106 @@
+# THK-Repair — ระบบแจ้งซ่อมอาคารสถานที่ (handoff notes)
+
+Read this first. It is the full record of what the owner (the user) asked for and decided, what exists, and how to work on it.
+Written 8 Dec 2026 for the person (and their Claude Code) taking over this site. UI text is Thai; notes are English.
+
+## What it is
+
+- A web form that replaces the paper "ใบคำร้องขอดำเนินการซ่อมงานอาคารสถานที่และงานสาธารณูปโภค" of
+  โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม: request → on-screen signed approval → technician → result → A4 print, every step logged.
+- Live: https://student69-debug.github.io/THK-Repair/ — GitHub Pages, branch `main`, folder root, `.nojekyll`. **A push to `main` is the deploy** (≈1 minute).
+- Repo: https://github.com/student69-debug/THK-Repair (**public**: never commit student / staff data, spreadsheets, secrets, PDFs of real forms).
+- Plain HTML / CSS / JS, no build, no npm. Files:
+  - `index.html` — shell (sidebar, top bar, bell), script / css links with a `?v=` stamp.
+  - `css/styles.css`, `js/ui.js` — **copied from Student Life** (design system: navy #111770, red #C70E14, Kanit / Sarabun; `UI.esc`, `UI.dialog`, `UI.confirm`, `UI.paginate`, `UI.numAttrs`, `UI.shrinkImage`…). The header comment says from which Student Life commit. Keep them in step by hand when Student Life changes them.
+  - `css/repair.css` — this site's own styles. `js/config.js` — Supabase URL + **publishable** key only.
+  - `js/repair.js` — everything else: Store (data), pages, dialogs, signature pad (copied from Student Life leave.js), A4 print, bell, 60 s refresh.
+  - `img/` — logo (see below). `db/migrations/` — copies of the SQL that created the database part (see "Database").
+  - `docs/specs/2026-12-08-thk-repair-design.md` — the design (one difference: roles live in table `repair_roles`, not `profiles.app_access`).
+
+## The owner's instructions and decisions (8 Dec 2026, in order)
+
+1. Sent a long "MASTER PROMPT — THK REPAIR & INVENTORY MANAGEMENT SYSTEM" (repair + inventory + procurement, Google Sheets + Apps Script backend).
+   Claude advised against Sheets / Apps Script (no real permissions, slow, quotas, no row locking) and to use the school's existing Supabase.
+2. "ถ้าแยกสามารถใช้ฐานข้อมูลที่เรามีเลยได้ไหม" → yes: **a separate website, the same database and the same staff accounts as Student Life**.
+3. "เริ่มออกแบบได้เลย ชื่อ เว็บ THK-Repair" + asked whether GitHub costs extra → no: GitHub Pages on a public repo is free.
+4. "นั้นทำเลย" → build **phase 1 = repair only**, without waiting for the paper form or the real approval order.
+   Order of phases: **repair → inventory → procurement** (each gets its own design before building).
+   Everything not decided by the owner is marked **(call)** in the design doc and may be changed.
+5. The owner created the GitHub repo and turned on Pages (main / root) themself.
+6. Sent a "GeneralAffairs" logo picture: "ใช้รูปนี้กับเว็บที่ทำล่าสุด" → done (see Logo).
+7. "ช่วยจดคำสั่งทุกอย่างไว้ใน CLAUDE.md … จะให้ผู้ดูเรื่องนี้หรือเว็บนี้ไปทำต่อ" → this file.
+
+Still waiting on the owner: **a photo of the paper repair form** and **the real approval order** (e.g. หัวหน้าอาคาร → รองผู้อำนวยการ?) — then adjust the print and the steps.
+
+## How it works
+
+- **Sign-in is shared with Student Life** (https://student69-debug.github.io/Student-Affairs---Thk/): same github.io origin, same Supabase auth storage
+  (`sa-remember` = 1 → localStorage, 0 → sessionStorage; copied from Student Life store.js — keep it identical or people get signed out).
+  No sign-up here: "ยังไม่มีบัญชี / ลืมรหัสผ่าน: ทำที่ Student Life". Every approved Student Life staff account may file a request.
+- **Roles** (table `public.repair_roles`, any mix per person): `approver` (ผู้อนุมัติ), `technician` (ช่าง), `admin` (ผู้ดูแลระบบแจ้งซ่อม).
+  Student Life admins (profiles.role = 'admin') are repair admins automatically. Set on the page **ผู้ใช้และสิทธิ์** (Student Life admins only) → tick → บันทึก in the row.
+- **Flow / statuses:** draft (ร่าง) → pending_approval (รออนุมัติ) → approved (รอมอบหมายช่าง) or rejected → assigned → in_progress ⇄ waiting_procurement (รอจัดซื้อ / อะไหล่) → completed; cancelled (requester, before approval).
+  - Submit needs the requester's on-screen signature; the DB issues the number `<AIR|ELEC|PLUMB|PLACE>-<พ.ศ.>-0001` (per category per Buddhist year, row-locked counter, never duplicated).
+  - Approve = an approver, not their own request, with an on-screen signature (+ its sha256); the first one wins. Reject needs a reason.
+  - Assign only to someone with the technician role. Done needs work note, result (fixed / partial / not_fixed), materials (≤50 rows: name, qty, unit, cost), cost, after photos (≤5), technician signature.
+  - Every step appends to `log` (who, when, note). Nothing is ever deleted (cancel only).
+- **Pictures** (request photos ≤5, after photos, three signatures): private bucket `repair-files`, path `<request id>/<kind>-<ts>.jpg`, shown through signed links; never data URLs in rows.
+  Copied to the school Google Drive folder "เก็บรูปภาพในระบบ" as `แจ้งซ่อม/<พ.ศ.>/<doc_no>/<file>` by Student Life's `drive-sync` (the page calls it after upload; a 15-minute cron retries anything missing).
+- **Notifications:** `private.push_notify` (Student Life's bell inbox + Web Push): submit → approvers, approve / reject → requester, assign → technician, done → requester + approvers.
+  Text is generic + doc_no, link `#/repair` → Student Life's main.js forwards that route to `../THK-Repair/` (Student Life commit 4d8b082).
+- **Pages** (hash routes): `#/` หน้าแรก (cards + waiting on me + my latest) · `#/new`, `#/edit/<id>` form · lists mine / approve / work / all with filters ·
+  `#/r/<id>` detail with the step buttons + history + print · ผู้ใช้และสิทธิ์ (admin) · bell = items waiting on me. Data refreshes every 60 s while open.
+
+## Database (Supabase project `rkgieumuwmsfjczradir`, shared with Student Life)
+
+- Created by `db/migrations/20261208120000_repair_app.sql` (run by the owner in the Supabase SQL Editor on 8 Dec 2026)
+  and `20261208130000_repair_tables_select_only.sql` (revokes the default insert / update / delete that Supabase grants to `authenticated` on new tables).
+  The master copies live in the owner's private folder `D:\Ai\claude\db\migrations\` (local git); the copies here are for reading.
+- Tables: `public.repair_requests` (all columns nullable after the core ones, so later additions don't break), `public.repair_roles`, `private.repair_counters`.
+  RLS on, **select only** for `authenticated`, nothing for `anon`, Student Life's `zz_readonly_guard` trigger on both public tables (executive accounts are read-only).
+  Read = own request, the assigned technician, any repair role, Student Life admin, executive.
+- Writes only through SECURITY DEFINER RPCs with `search_path ''`, each re-checking role + status with `for update`:
+  `repair_save(p jsonb)`, `repair_action(p_id uuid, p_action text, p jsonb)` (cancel | approve | reject | assign | start | wait | resume | done),
+  `repair_people()` (for the assign picker), `repair_set_roles(p_user uuid, p_roles text[])` (Student Life admin; logged to registry_history 'สิทธิ์ระบบแจ้งซ่อม').
+  Helpers: `private.repair_has(role)`, `repair_log`, `repair_file_mine`, `repair_staff`, `repair_upload_ok(name)` (storage upload policy by step).
+- Drive: a `repair-files` branch in `public.drive_sync_target` + the bucket in `private.drive_retry_list`. The drive-sync edge function SOURCE lists `repair-files` in BUCKETS
+  but the deployed version (v11) was **not redeployed** — direct copies from the page are refused, the 15-minute retry copies them. Redeploy drive-sync to make copies immediate.
+- Security check: section 64 of the owner's `D:\Ai\claude\security\security-check.sql` (11 checks, all PASS rolled back on 8 Dec 2026). Advisors: only the accepted kinds.
+- **Never put an array into `profiles.app_access`** (Student Life's `log_staff_profile` casts every value `::boolean` and would fail). **Never name a plpgsql variable like a column it selects.**
+  PostgREST runs with safeupdate: every UPDATE needs a WHERE, even inside a definer function.
+
+## Rules that apply here (the owner's standing rules from Student Life — same school, same people)
+
+1. **Security on every change, page-only too:** every value from the DB or a user goes through `esc()` before it goes into HTML; no keys / secrets / personal data in code or commits;
+   hiding a button is never the protection — the database must refuse. New tables: RLS on, policies `to authenticated`, revoke default write grants, `zz_readonly_guard` trigger.
+   New RPCs: SECURITY DEFINER + `search_path ''` + check role inside + no `anon`. Test each role in a rolled-back transaction. Only the publishable key in the site.
+2. **Responsive every time, even a colour change:** check 375, 768 and 1280 px — page never wider than the screen, no button outside it, main buttons 44 px on phones; dialogs = `UI.dialog` (full-screen sheet on phones, ✕ always visible, never closes on an outside tap); no `confirm()` / `alert()` / `prompt()` — use `UI.confirm`.
+3. **Number fields** use `UI.numAttrs(kind)` (phone = 10 digits from 0).
+4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
+5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
+6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261208b`.
+8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
+   A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
+9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
+
+## Testing tips
+
+- Headless Chrome with `--virtual-time-budget` hangs on `sb.auth.getSession()` when the site is served from localhost (Student Life does the same) — a test artifact.
+  Locally, test with a fake `window.supabase` (in-memory lists) or test the live github.io URL. Headless windows are ≥500 px wide: test 375 px inside an iframe.
+- Signed out, the live page shows the sign-in card (checked 8 Dec 2026 at 500 px with the new logo).
+
+## Logo (8 Dec 2026)
+
+"GeneralAffairs" logo sent by the owner (original not in the repo). `img/favicon.png` 64 px, `img/apple-touch-icon.png` 180 px, `img/logo.png` 256 px =
+the emblem only (word mark cut off, white margin; used in the sidebar circle and the print header); `img/logo-full.png` 400×317 = the whole logo on the sign-in card.
+Made with PowerShell System.Drawing (no Pillow on the owner's PC). Commit a85e829.
+
+## State on 8 Dec 2026 and what is open
+
+- Done and live: phase 1 (commit 3ac506b) + logo (a85e829). DB installed and checked.
+- **Not tried yet:** a real sign-in here, a full request end to end with real accounts, a real phone, a real push, a real Drive copy. Nobody has a repair role yet.
+- For the owner to do: set roles (ผู้ใช้และสิทธิ์); add `https://student69-debug.github.io/THK-Repair/**` to Supabase → Authentication → URL Configuration → Redirect URLs
+  (needed for the Google sign-in button here); send the paper form + approval order.
+- Not built (phase 1 non-goals / later): inventory (stock-out from repairs), procurement documents, e-mail, PDF archive of the finished form to Drive,
+  QR verification on the print, a second signature (หัวหน้าอาคาร / งาน), the requester's check of the finished work, monthly report, a help-bot answer bank for this site.

@@ -32,7 +32,7 @@ history that can be checked later. ~200 staff.
   signatures stored as data URLs in rows.
 
 ## Roles (call)
-`profiles.app_access.repair_roles` = text array, any of `approver`, `technician`, `admin`; set by a Student Life admin
+Built as table `public.repair_roles` (user_id, role: `approver` | `technician` | `admin`) — an array in profiles.app_access would break Student Life's log_staff_profile; set by a Student Life admin
 on the THK-Repair page "ผู้ใช้และสิทธิ์". Student Life admins are repair admins. Every approved staff account (`private.is_staff()`,
 not executive-write) may file. One person may hold several roles.
 

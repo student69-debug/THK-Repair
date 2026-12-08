@@ -6,3 +6,4 @@
 - สิทธิ์ทั้งหมดตรวจในฐานข้อมูล (RLS + `repair_save` / `repair_action`); ในหน้าเว็บมีแค่ publishable key
 - `css/styles.css` และ `js/ui.js` คัดลอกจาก Student Life (ระบบออกแบบเดียวกัน)
 - การออกแบบ: `docs/specs/2026-12-08-thk-repair-design.md`
+- ส่งต่องาน / คำสั่งทั้งหมดของเจ้าของ: `CLAUDE.md`
