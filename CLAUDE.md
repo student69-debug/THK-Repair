@@ -38,7 +38,11 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
   (`sa-remember` = 1 → localStorage, 0 → sessionStorage; copied from Student Life store.js — keep it identical or people get signed out).
   No sign-up here: "ยังไม่มีบัญชี / ลืมรหัสผ่าน: ทำที่ Student Life". Every approved Student Life staff account may file a request.
 - **Roles** (table `public.repair_roles`, any mix per person): `approver` (ผู้อนุมัติ), `technician` (ช่าง), `admin` (ผู้ดูแลระบบแจ้งซ่อม).
-  Student Life admins (profiles.role = 'admin') are repair admins automatically. Set on the page **ผู้ใช้และสิทธิ์** (Student Life admins only) → tick → บันทึก in the row.
+  **THK-Repair admins are its own, apart from Student Life (owner, 8 Dec 2026: "แยก admin กับ แอพ student life")**: only `repair_roles` counts;
+  a Student Life admin has no repair power unless given a role here. A repair `admin` counts as every role (approver, technician, storekeeper)
+  in `private.repair_has`. Roles are set on **ผู้ใช้และสิทธิ์** (repair admins only; staff list via `repair_staff_list()` because profiles are
+  readable only by Student Life admins) → tick → บันทึก in the row. The last repair admin cannot be removed. First admin: sirisak.wich@thk.ac.th
+  (migration `20261208150000_repair_admin_separate.sql`, applied 8 Dec 2026, 16 rolled-back checks PASS).
 - **Flow / statuses:** draft (ร่าง) → pending_approval (รออนุมัติ) → approved (รอมอบหมายช่าง) or rejected → assigned → in_progress ⇄ waiting_procurement (รอจัดซื้อ / อะไหล่) → completed; cancelled (requester, before approval).
   - Submit needs the requester's on-screen signature; the DB issues the number `<AIR|ELEC|PLUMB|PLACE>-<พ.ศ.>-0001` (per category per Buddhist year, row-locked counter, never duplicated).
   - Approve = an approver, not their own request, with an on-screen signature (+ its sha256); the first one wins. Reject needs a reason.
@@ -79,7 +83,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261208c`.
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261208d`.
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.

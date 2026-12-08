@@ -18,9 +18,10 @@
   const Store = window.Store = {
     sb, profile: null, roles: new Set(), list: [], people: [], items: [],
     user() { return this.profile; },
-    isAdmin() { return !!this.profile && this.profile.role === 'admin'; },
+    // THK-Repair admins are its own (repair_roles 'admin'), apart from Student Life admins (owner, 8 Dec 2026); an admin counts as every role
+    isAdmin() { return this.roles.has('admin'); },
     has(r) { return this.isAdmin() || this.roles.has(r); },
-    staff() { return this.isAdmin() || this.roles.size > 0; },
+    staff() { return this.roles.size > 0; },
     keeper() { return this.has('storekeeper') || this.has('admin'); },
     /* คลังพัสดุ (phase 2): items are small (≤ 3,000 rows), moves are read per item / job / month only */
     async loadItems() {
@@ -681,17 +682,17 @@
     });
   }
 
-  /* admin: who holds which repair role (Student Life admins only; the database checks) */
+  /* admin: who holds which repair role (THK-Repair admins only; the database checks) */
   async function rolesPage() {
-    if (!Store.isAdmin()) return setPage('ผู้ใช้และสิทธิ์', `<div class="card"><div class="card-body">${UI.empty('เฉพาะผู้ดูแลระบบ', 'lock')}</div></div>`);
+    if (!Store.isAdmin()) return setPage('ผู้ใช้และสิทธิ์', `<div class="card"><div class="card-body">${UI.empty('เฉพาะผู้ดูแลระบบแจ้งซ่อม', 'lock')}</div></div>`);
     setPage('ผู้ใช้และสิทธิ์', `<div class="card"><div class="card-body">กำลังโหลด…</div></div>`);
     const [{ data: staff, error }, { data: rr }] = await Promise.all([
-      sb.from('profiles').select('id,name,email,role').not('role', 'in', '(pending,parent,security,none)').order('name'),
+      sb.rpc('repair_staff_list'),
       sb.from('repair_roles').select('user_id,role')]);
     if (error) return UI.toast(error.message, 'error');
     const has = (u, r) => (rr || []).some((x) => x.user_id === u && x.role === r);
     const R = [['approver', 'ผู้อนุมัติ'], ['technician', 'ช่าง'], ['storekeeper', 'เจ้าหน้าที่พัสดุ'], ['admin', 'ผู้ดูแลระบบแจ้งซ่อม']];
-    setPage('ผู้ใช้และสิทธิ์', `<div class="card"><div class="card-body"><div class="notice info">${icon('info', 'i16')} บัญชีเดียวกับ Student Life · ทุกคนแจ้งซ่อมได้ · ติ๊กบทบาทเพิ่มแล้วกดบันทึกในแถวนั้น (ผู้ดูแลระบบ Student Life เป็นผู้ดูแลระบบแจ้งซ่อมอยู่แล้ว)</div>
+    setPage('ผู้ใช้และสิทธิ์', `<div class="card"><div class="card-body"><div class="notice info">${icon('info', 'i16')} บัญชีเดียวกับ Student Life · ทุกคนแจ้งซ่อมได้ · ติ๊กบทบาทเพิ่มแล้วกดบันทึกในแถวนั้น · ผู้ดูแลระบบแจ้งซ่อมแยกจากผู้ดูแล Student Life และทำได้ทุกบทบาท · ต้องมีผู้ดูแลอย่างน้อย 1 คน</div>
       <div class="toolbar"><div class="field grow"><label>ค้นหา</label><input class="input" id="rf" placeholder="ชื่อ / อีเมล"></div></div>
       <div class="tbl-wrap"><table class="tbl" id="rt"><thead><tr><th>ชื่อ</th>${R.map(([, l]) => `<th>${l}</th>`).join('')}<th></th></tr></thead><tbody>
       ${(staff || []).map((u) => `<tr data-u="${esc(u.id)}" data-s="${esc(((u.name || '') + ' ' + (u.email || '')).toLowerCase())}"><td>${esc(u.name || u.email)}<div class="muted small">${esc(u.email || '')}</div></td>
