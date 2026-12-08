@@ -88,7 +88,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261208j` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261208k` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
@@ -196,6 +196,13 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
 - **Round 3 (8 Dec 2026, ?v=20261208j):** department list splits "ฝ่ายบริหารงานบุคคลและกิจการนักเรียน" into **ฝ่ายบริหารงานบุคคล** and **ฝ่ายบริหารกิจการนักเรียน**
   (requests already saved with the old name keep it: `opts()` shows it); **one repair photo only** ("อัปโหลดรูปภาพการแจ้งซ่อม 1 รูป"): the picker takes one file, a new
   pick replaces the old, an older draft keeps its first photo. The database still accepts up to 5 (repair_save) — page-only limit, not security-relevant.
+
+- **Round 4 (8 Dec 2026, ?v=20261208k):** no dotted lines on the print any more except under the work report (`dot(v, w, 'keep')`); the date values (day / month / พ.ศ.) and
+  the names in signature brackets are centred in their spaces; the หมายเหตุ ๑–๒ footer is removed; **work head per type of job** (`WORK_HEAD` = [name, title]):
+  AIR นายศิวกร กตัญญูนุสรณ์ (เครื่องปรับอากาศ), ELEC นายญาณกร วิชาชัย (อุปกรณ์ไฟฟ้า) — spelt as on the school's own form; the owner typed "ญานกร" this time,
+  PLUMB นายพิสิษฐ์ สมใจ (น้ำและประปา), PLACE นายสามารถ ทรงสุภาพ (วัสดุอุปกรณ์); shown under the job-type chips in the form ("หัวหน้างาน: …") and printed in brackets
+  on the work-head line, which now has no signature picture (signed with a pen; the technician's own signature is still on the request page, not on the form).
+  Signatures (all pads) are saved cut to the drawn strokes + 8 px, so they sit centred between "ลงชื่อ" and the title; older signatures keep their empty space.
 
 ## Home dashboard, the same for every role (8 Dec 2026, owner sent a screenshot of the old "งานสาธารณูปโภค Utilities THK" board: "ทุกคน ทุก role จะเห็นเหมือนกัน · สถิติการแจ้งซ่อมสะสมแต่ละอาคาร แยกสีตามประเภทงาน · กราฟสัดส่วนประเภทงาน · คิวสถานะกำลังดำเนินการซ่อมขณะนี้ จัดเรียงให้สอดคล้องกับการเปลี่ยนสถานะของผู้มีสิทธิ์อนุมัติ")
 

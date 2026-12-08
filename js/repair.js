@@ -103,7 +103,9 @@
     'สำนักงานอำนวยการ', 'กลุ่มงานสนับสนุน', 'งานห้องสมุด', 'งานกิจการนักเรียน', 'งานพยาบาล', 'งานประชาสัมพันธ์'];
   const BUILDINGS = ['อาคาร 1', 'อาคาร 2', 'อาคาร 3', 'อาคาร 5', 'อาคาร 6', 'อาคาร 7', 'อาคาร 8', 'อาคาร 9', 'อาคารชั่วคราว', 'โรงฝึกงาน', 'นอกอาคารเรียน'];
   // printed on the form: the work head per type of job, and the deputy who approves (as on the school's paper form)
-  const WORK_HEAD = { AIR: 'สาธารณูปโภค (เครื่องปรับอากาศ)', ELEC: 'สาธารณูปโภค (อุปกรณ์ไฟฟ้า)', PLUMB: 'สาธารณูปโภค (ประปา)', PLACE: 'สาธารณูปโภค (อาคารสถานที่)' };
+  // the work head of each type of job (owner, 8 Dec 2026): chosen automatically by the type, printed under "รายงานผล…"
+  const WORK_HEAD = { AIR: ['นายศิวกร กตัญญูนุสรณ์', 'สาธารณูปโภค (เครื่องปรับอากาศ)'], ELEC: ['นายญาณกร วิชาชัย', 'สาธารณูปโภค (อุปกรณ์ไฟฟ้า)'],
+    PLUMB: ['นายพิสิษฐ์ สมใจ', 'สาธารณูปโภค (น้ำและประปา)'], PLACE: ['นายสามารถ ทรงสุภาพ', 'สาธารณูปโภค (วัสดุอุปกรณ์)'] };
   // choosing a building head fills อาคาร (owner, 8 Dec 2026): the code in brackets names the building; the central team = outside the buildings
   const HEAD_BUILDING = (h) => {
     if (/ส่วนกลาง/.test(h)) return 'นอกอาคารเรียน';
@@ -251,7 +253,7 @@
     const R = '<span class="req">*</span>';
     setPage(x ? 'แก้ไขร่างคำร้อง' : 'แจ้งซ่อม', `<form class="card" id="rq-form"><div class="card-body form-grid">
       <div class="field full"><div class="notice info">${icon('info', 'i16')}<span><b>แบบบันทึกแจ้งซ่อม งานอาคารสถานที่และงานสาธารณูปโภค</b> · ช่องที่มี <span class="req">*</span> ต้องกรอกก่อนส่ง</span></div></div>
-      <div class="field full"><label>ประเภทงาน ${R}</label><div class="chips">${Object.entries(CAT).map(([k, c]) => `<label class="chip"><input type="radio" name="category" value="${k}" ${(x ? x.category : '') === k ? 'checked' : ''} required> ${icon(c[1], 'i16')} ${c[0]}</label>`).join('')}</div></div>
+      <div class="field full"><label>ประเภทงาน ${R}</label><div class="chips">${Object.entries(CAT).map(([k, c]) => `<label class="chip"><input type="radio" name="category" value="${k}" ${(x ? x.category : '') === k ? 'checked' : ''} required> ${icon(c[1], 'i16')} ${c[0]}</label>`).join('')}</div><div class="help" id="rq-wh"></div></div>
       <div class="field"><label>อีเมล</label><input class="input" value="${esc(x && x.requester_id !== me() ? '' : Store.profile.email || '')}" disabled></div>
       <div class="field"><label>ชื่อ - นามสกุล ผู้แจ้งซ่อม</label><input class="input" value="${esc(x ? x.requester_name : Store.profile.name)}" disabled></div>
       <div class="field"><label>ชื่อ - นามสกุล หัวหน้าอาคาร / งาน ${R}</label><select class="select" name="building_head">${opts(HEADS, raw('building_head'))}</select></div>
@@ -279,6 +281,9 @@
         <button type="submit" class="btn primary">${icon('send', 'i16')}ส่งคำร้อง</button></div>
     </div></form>`);
     const f = $('#rq-form'), pad = signPad(f);
+    // the work head follows the type of job (shown here, printed on the form)
+    const showWh = () => { const w = WORK_HEAD[f.category.value]; $('#rq-wh').textContent = w ? `หัวหน้างาน: ${w[0]} · ${w[1]}` : 'เลือกประเภทงานแล้วระบบเลือกหัวหน้างานให้อัตโนมัติ'; };
+    f.querySelectorAll('input[name=category]').forEach((r) => r.addEventListener('change', showWh)); showWh();
     f.building_head.addEventListener('change', () => { const b = HEAD_BUILDING(f.building_head.value); if (b) f.building.value = b; });
     const drawPh = () => { $('#rq-ph').innerHTML = photos.map((p, i) => `<span class="rp-ph">${pic(p)}<button type="button" data-rm="${i}" aria-label="เอารูปออก">✕</button></span>`).join('') || '<span class="muted small">ยังไม่มีรูป</span>';
       $('#rq-ph').querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => { photos.splice(Number(b.dataset.rm), 1); drawPh(); })); UI.hydratePhotos($('#rq-ph'));
@@ -336,7 +341,18 @@
     ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => c.addEventListener(t, () => { last = null; }));
     root.querySelector('[data-sign-clear]').addEventListener('click', fit);
     new ResizeObserver(() => { if (!drawn) fit(); }).observe(c);
-    return { empty: () => !drawn, blob: () => new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.9)) };
+    // the saved picture is cut to the drawn strokes (+ a small margin), so it sits centred on the form's signature line (owner, 8 Dec 2026)
+    const trimmed = () => {
+      const w = c.width, h = c.height, px = g.getImageData(0, 0, w, h).data;
+      let x0 = w, y0 = h, x1 = -1, y1 = -1;
+      for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) { const i = (y * w + x) * 4; if (px[i] < 200 || px[i + 1] < 200) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+      if (x1 < 0) return c;
+      const m = Math.round(8 * (window.devicePixelRatio || 1)); x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(w - 1, x1 + m); y1 = Math.min(h - 1, y1 + m);
+      const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
+      const og = o.getContext('2d'); og.fillStyle = '#fff'; og.fillRect(0, 0, o.width, o.height); og.drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+      return o;
+    };
+    return { empty: () => !drawn, blob: () => new Promise((ok) => trimmed().toBlob(ok, 'image/jpeg', 0.9)) };
   }
   const signField = (who) => `<div class="field full sign-box"><label>ลายมือชื่อ${esc(who)} <span class="req">*</span></label><canvas class="sign-pad" aria-label="ช่องลงลายมือชื่อ"></canvas>
     <div class="actions" style="justify-content:space-between"><span class="help">เซ็นด้วยนิ้ว ปากกา หรือเมาส์ในกรอบด้านบน</span><button type="button" class="btn ghost sm" data-sign-clear>ล้าง เซ็นใหม่</button></div></div>`;
@@ -466,7 +482,8 @@
   function formHtml(x) {
     const at = x.submitted_at ? new Date(x.submitted_at) : null;
     const th = (o) => (at ? at.toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', ...o }) : '');
-    const dot = (v, w = '') => `<span class="dot"${w ? ` style="min-width:${w}"` : ''}>${v ? esc(v) : '&nbsp;'}</span>`;
+    // filled-in value; no dotted line any more (owner, 8 Dec 2026) except under the work report ('keep'); 'c' = centred in its space (the date)
+    const dot = (v, w = '', cls = '') => `<span class="dot${cls ? ' ' + cls : ''}"${w ? ` style="min-width:${w}"` : ''}>${v ? esc(v) : '&nbsp;'}</span>`;
     const tick = (on) => `<span class="box">${on ? '✓' : ''}</span>`;
     const signAt = (p) => (p ? pic(p, 'alt=""') : '');
     const dr = at ? at.toLocaleString('en-GB', { timeZone: 'Asia/Bangkok', hour12: false }).replace(',', '') : '';
@@ -478,7 +495,7 @@
       <div class="docno">${esc(x.doc_no || 'ร่าง')}</div>
       <div class="logo"><img src="img/school-logo.png?v=20261208h" alt=""></div>
       <h2>ใบคำร้องขอดำเนินการซ่อมงานอาคารสถานที่ และงานสาธารณูปโภค<br>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</h2>
-      <p class="r">วันที่ ${dot(th({ day: 'numeric' }), '40px')} เดือน ${dot(th({ month: 'long' }), '90px')} พ.ศ. ${dot(th({ year: 'numeric' }).replace(/[^0-9]/g, ''), '50px')}</p>
+      <p class="r">วันที่ ${dot(th({ day: 'numeric' }), '50px', 'c')} เดือน ${dot(th({ month: 'long' }), '110px', 'c')} พ.ศ. ${dot(th({ year: 'numeric' }).replace(/[^0-9]/g, ''), '60px', 'c')}</p>
       <p>เรียน ผู้อำนวยการ โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p>
       <p class="ind">ข้าพเจ้า ${dot(x.requester_name, '160px')} ตำแหน่ง ${dot(x.position, '70px')} เบอร์โทรศัพท์ (มือถือ) ${dot(x.phone, '110px')}
         ฝ่ายบริหาร/กลุ่มสาระฯ/งาน ${dot(x.department, '220px')} มีความประสงค์ขอแจ้งรายการวัสดุ อุปกรณ์ ชำรุดเสียหาย เพื่อดำเนินการปรับปรุง แก้ไข ดังรายการต่อไปนี้</p>
@@ -493,14 +510,12 @@
         <div class="sg">ลงชื่อ <span class="sl"></span> หัวหน้าอาคาร/งาน<div>(${dot(x.building_head, '180px')})</div></div>
       </div>
       <p class="sec2">รายงานผลการดำเนินการแจ้งซ่อมงานอาคารสถานที่ และงานสาธารณูปโภค</p>
-      <p>${dot(report, '100%')}</p>
+      <p>${dot(report, '100%', 'keep')}</p>
       <div class="two"><div></div>
-        <div class="sg">ลงชื่อ <span class="sl">${signAt(x.done_sign)}</span><div>(${dot(x.done_name || x.assign_name, '160px')})</div><div>หัวหน้างาน ${esc(WORK_HEAD[x.category] || 'สาธารณูปโภค')}</div></div></div>
+        <div class="sg">ลงชื่อ <span class="sl"></span><div>( ${esc((WORK_HEAD[x.category] || [''])[0])} )</div><div>หัวหน้างาน ${esc((WORK_HEAD[x.category] || ['', 'สาธารณูปโภค'])[1])}</div></div></div>
       <div class="two">
         <div class="sg l">ความเห็นรองผู้อำนวยการ<div>${tick(ok)} อนุมัติดำเนินการ</div><div>${tick(no)} ไม่อนุมัติ</div>${x.approve_note ? `<div class="muted2">${esc(x.approve_note)}</div>` : ''}</div>
         <div class="sg">ลงชื่อ <span class="sl">${signAt(x.approve_sign)}</span><div>( ${esc(x.approve_name || DEPUTY[0])} )</div><div>${esc(DEPUTY[1])}</div>${x.approve_at ? `<div class="tiny">${fmtDate(x.approve_at, true)}</div>` : ''}</div></div>
-      <div class="foot">หมายเหตุ : ๑. ในการแจ้งซ่อมจะมีทีมงานสาธารณูปโภคติดต่อนัดวัน เวลาผู้แจ้งซ่อมก่อนเข้าทำงาน<br>
-        <span style="padding-left:52px">๒. ในระหว่างการซ่อมผู้แจ้งซ่อม/หรือผู้ได้รับมอบหมาย ควรจะต้องอยู่ดูแลเพื่อป้องกันทรัพย์สินส่วนตัว</span></div>
       ${(x.after_photos || []).length ? `<div class="after"><p>รูปหลังซ่อม</p><div class="pics">${x.after_photos.map((p) => pic(p, 'alt=""')).join('')}</div></div>` : ''}
     </div>`;
   }
