@@ -731,26 +731,115 @@
     return home();
   }
 
-  /* ---- start ---- */
-  function signInScreen(msg) {
+  /* ---- start: sign-in page in the Student Life look (owner, 8 Dec 2026: "เปลี่ยนหน้า login ให้เป็นแบบในภาพ"); staff only, so no student tab ---- */
+  const SL_URL = 'https://student69-debug.github.io/Student-Affairs---Thk/';
+  const SCHOOL_TH = 'ร.ร.ธรรมศาสตร์คลองหลวงวิทยาคม', SCHOOL_EN = 'Thammasat Klongluang Wittayakom School';
+  const LT = {
+    th: { secure: 'ข้อมูลเข้ารหัส · เห็นเฉพาะส่วนที่มีสิทธิ์', welcome: 'ยินดีต้อนรับกลับ', welcomeSub: 'เข้าสู่ระบบแจ้งซ่อมอาคารสถานที่ · ' + SCHOOL_TH,
+      email: 'อีเมล', password: 'รหัสผ่าน', forgot: 'ลืมรหัสผ่าน?', remember: 'จดจำฉัน 30 วัน', rememberHint: 'ถ้าปิด ระบบจะออกจากระบบเมื่อปิดเบราว์เซอร์ (เหมาะกับเครื่องที่ใช้ร่วมกัน)',
+      signIn: 'เข้าสู่ระบบ', working: 'กำลังดำเนินการ…', or: 'หรือ', google: 'เข้าสู่ระบบด้วยบัญชี Google', googleGo: 'กำลังเปิด Google…',
+      slAlt: 'ไปที่ Student Life (ระบบกิจการนักเรียน)', noAcct: 'ยังไม่มีบัญชี?', signUp: 'สมัครใช้งาน', approveNote: 'สมัครที่ Student Life แล้วรอผู้ดูแลอนุมัติ',
+      showPw: 'แสดงรหัสผ่าน', hidePw: 'ซ่อนรหัสผ่าน', foot: '© 2569 THK-Repair · ระบบแจ้งซ่อมอาคารสถานที่ · ' + SCHOOL_TH, langLabel: 'ภาษา',
+      forgotT: 'ตั้งรหัสผ่านใหม่', forgotSub: 'กรอกอีเมลที่ใช้สมัคร ระบบจะส่งลิงก์ตั้งรหัสผ่านใหม่ (ตั้งรหัสที่หน้า Student Life แล้วกลับมาเข้าที่นี่)',
+      sendLink: 'ส่งลิงก์ตั้งรหัสผ่าน', back: 'กลับไปหน้าเข้าสู่ระบบ',
+      sent: (m) => `ถ้า <b>${m}</b> มีบัญชีอยู่ ระบบส่งลิงก์ไปแล้ว เปิดอีเมลแล้วกดลิงก์ภายใน 1 ชั่วโมง · ถ้าไม่เจอ ให้ดูในโฟลเดอร์จดหมายขยะ`,
+      errLogin: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง', errNet: 'เชื่อมต่ออินเทอร์เน็ตไม่ได้ กรุณาลองใหม่', errRate: 'มีการส่งคำขอบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่', errOther: 'ดำเนินการไม่สำเร็จ: ' },
+    en: { secure: 'Encrypted · you see only what your role allows', welcome: 'Welcome back', welcomeSub: 'Sign in to THK-Repair · ' + SCHOOL_EN,
+      email: 'Email', password: 'Password', forgot: 'Forgot password?', remember: 'Remember me for 30 days', rememberHint: 'If off, you are signed out when the browser closes (good for shared computers)',
+      signIn: 'Sign in', working: 'Working…', or: 'or', google: 'Sign in with Google', googleGo: 'Opening Google…',
+      slAlt: 'Go to Student Life', noAcct: 'No account yet?', signUp: 'Sign up', approveNote: 'sign up at Student Life, an administrator approves it',
+      showPw: 'Show password', hidePw: 'Hide password', foot: '© 2026 THK-Repair · ' + SCHOOL_EN, langLabel: 'Language',
+      forgotT: 'Reset your password', forgotSub: 'Enter the email you signed up with. We send a link to set a new password (set it on Student Life, then sign in here).',
+      sendLink: 'Send reset link', back: 'Back to sign in',
+      sent: (m) => `If <b>${m}</b> has an account, a reset link is on its way. Use it within 1 hour · look in Junk if you cannot find it.`,
+      errLogin: 'Wrong email or password', errNet: 'No internet connection. Please try again', errRate: 'Too many requests. Wait a moment and try again', errOther: 'Something went wrong: ' },
+  };
+  let lang = ls.get('sa-lang') === 'en' ? 'en' : 'th'; // shared with Student Life
+  const t = (k) => (LT[lang][k] !== undefined ? LT[lang][k] : LT.th[k]);
+  const authErr = (m = '') => (/Invalid login/i.test(m) ? t('errLogin') : /Failed to fetch|NetworkError|network/i.test(m) ? t('errNet')
+    : /rate limit|too many|security purposes/i.test(m) ? t('errRate') : t('errOther') + m);
+  const GOOGLE_G = '<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+  const welcomeHtml = (title, sub) => `<div class="auth-welcome"><div class="auth-logo"><img src="img/logo.png?v=20261208e" alt=""></div><h2>${title}</h2><p class="muted">${sub}</p></div>`;
+  const fieldIc = (ic, inner, eye = false) => `<div class="input-ic">${icon(ic, 'i16')}${inner}${eye ? `<button type="button" class="eye" data-eye aria-label="${t('showPw')}">${icon('eye', 'i16')}</button>` : ''}</div>`;
+  const noticeHtml = (ic, html, cls = '') => `<div class="notice ${cls}">${icon(ic, 'i16')}<span>${html}</span></div>`;
+  const submitBtn = (label) => `<button class="btn primary" type="submit">${esc(label)} ${icon('arrow-right', 'i16')}</button>`;
+  const busy = (btn, on, label) => { btn.disabled = on; btn.innerHTML = on ? esc(t('working')) : `${esc(label)} ${icon('arrow-right', 'i16')}`; if (!on) UI.refreshIcons(); };
+  let redraw = null;
+  function authPage(formHtml) {
     const g = $('#gate');
-    g.hidden = false; document.querySelector('.shell').hidden = true;
-    g.innerHTML = `<form class="card" id="si" style="max-width:420px;width:100%;margin:auto;padding:28px">
-      <div style="text-align:center"><img src="img/logo-full.png?v=20261208b" alt="GeneralAffairs" width="220" style="max-width:70%;height:auto"><h2 style="margin:8px 0 0">THK-Repair</h2><div class="muted">ระบบแจ้งซ่อมอาคารสถานที่ · ใช้บัญชีเดียวกับ Student Life</div></div>
-      ${msg ? `<div class="notice warn" style="margin-top:12px">${esc(msg)}</div>` : ''}
-      <div class="field" style="margin-top:16px"><label>อีเมล</label><input class="input" name="email" type="email" autocomplete="username" required></div>
-      <div class="field"><label>รหัสผ่าน</label><input class="input" name="password" type="password" autocomplete="current-password" required></div>
-      <button class="btn primary" style="width:100%;margin-top:8px">เข้าสู่ระบบ</button>
-      <button type="button" class="btn secondary" id="si-g" style="width:100%;margin-top:8px">เข้าสู่ระบบด้วย Google</button>
-      <p class="muted small" style="margin-top:12px">ยังไม่มีบัญชี / ลืมรหัสผ่าน: ทำที่ <a href="../Student-Affairs---Thk/">Student Life</a> แล้วกลับมาที่หน้านี้</p></form>`;
-    $('#si').addEventListener('submit', async (e) => {
-      e.preventDefault(); const f = e.target, b = f.querySelector('button'); b.disabled = true;
-      const { error } = await sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.password.value });
-      b.disabled = false;
-      if (error) return UI.toast('อีเมลหรือรหัสผ่านไม่ถูกต้อง', 'error');
-      ls.set('sa-login-at', String(Date.now())); boot();
+    document.documentElement.lang = lang;
+    g.hidden = false; g.classList.add('auth-mode'); document.querySelector('.shell').hidden = true;
+    g.innerHTML = `<div class="auth auth-solo"><section class="auth-side">
+      <div class="auth-side-top">${icon('shield-check', 'i16')}<span>${esc(t('secure'))}</span>
+        <div class="lang-switch" role="group" aria-label="${esc(t('langLabel'))}"><button type="button" data-lang="th" class="${lang === 'th' ? 'on' : ''}" aria-pressed="${lang === 'th'}" lang="th">TH</button><button type="button" data-lang="en" class="${lang === 'en' ? 'on' : ''}" aria-pressed="${lang === 'en'}" lang="en">EN</button></div></div>
+      <div class="auth-form-wrap">${formHtml}</div>
+      <div class="auth-foot">${esc(t('foot'))}</div></section></div>`;
+    UI.refreshIcons();
+    g.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => {
+      if (b.dataset.lang === lang) return;
+      lang = b.dataset.lang; ls.set('sa-lang', lang);
+      if (redraw) redraw();
+      const again = $(`#gate [data-lang="${lang}"]`); if (again) again.focus();
+    }));
+    g.querySelectorAll('[data-eye]').forEach((b) => b.addEventListener('click', () => {
+      const inp = b.parentElement.querySelector('input'), on = inp.type === 'password';
+      inp.type = on ? 'text' : 'password'; b.setAttribute('aria-label', t(on ? 'hidePw' : 'showPw'));
+      b.innerHTML = icon(on ? 'eye-off' : 'eye', 'i16'); UI.refreshIcons();
+    }));
+  }
+  function signInScreen(msg, email = '') {
+    redraw = () => signInScreen(msg, ($('#si') && $('#si').email.value) || email);
+    authPage(`<form class="login auth-form" id="si" novalidate>${welcomeHtml(esc(t('welcome')), esc(t('welcomeSub')))}
+      ${msg ? noticeHtml('info', esc(msg), 'warn') : ''}
+      <div class="field"><label>${esc(t('email'))} <span class="req">*</span></label>${fieldIc('mail', `<input class="input" type="email" name="email" required autocomplete="email" placeholder="name@thk.ac.th" value="${esc(email)}">`)}</div>
+      <div class="field"><div class="field-head"><label>${esc(t('password'))} <span class="req">*</span></label><a href="#" data-forgot>${esc(t('forgot'))}</a></div>${fieldIc('lock', '<input class="input" type="password" name="password" required autocomplete="current-password" placeholder="••••••••">', true)}</div>
+      <label class="auth-remember" title="${esc(t('rememberHint'))}"><input type="checkbox" name="remember" ${remembers() ? 'checked' : ''}><span class="sw" aria-hidden="true"></span><span>${esc(t('remember'))}</span></label>
+      ${submitBtn(t('signIn'))}
+      <div class="auth-or"><span>${esc(t('or'))}</span></div><button type="button" class="btn auth-google" data-google><span class="g">${GOOGLE_G}</span><span>${esc(t('google'))}</span></button>
+      <a href="${SL_URL}" class="auth-alt">${icon('graduation-cap', 'i16')} ${esc(t('slAlt'))}</a>
+      <div class="muted small" style="text-align:center">${esc(t('noAcct'))} <a href="${SL_URL}">${esc(t('signUp'))}</a> · ${esc(t('approveNote'))}</div>
+    </form>`);
+    const f = $('#si');
+    if (email) f.password.focus();
+    f.querySelector('[data-forgot]').addEventListener('click', (e) => { e.preventDefault(); forgotScreen('', f.email.value.trim()); });
+    f.querySelector('[data-google]').addEventListener('click', (e) => {
+      const b = e.currentTarget; b.disabled = true; b.querySelector('span:last-child').textContent = t('googleGo');
+      ls.set('sa-remember', f.remember.checked ? '1' : '0'); ls.set('sa-login-at', String(Date.now()));
+      sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } })
+        .then(({ error }) => { if (error) { b.disabled = false; b.querySelector('span:last-child').textContent = t('google'); UI.toast(authErr(error.message), 'error'); } });
     });
-    $('#si-g').addEventListener('click', () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } }));
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!f.checkValidity()) { f.reportValidity(); return; }
+      const b = f.querySelector('button[type=submit]');
+      busy(b, true);
+      ls.set('sa-remember', f.remember.checked ? '1' : '0'); // the same switch Student Life reads
+      const { error } = await sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.password.value });
+      if (error) { busy(b, false, t('signIn')); return UI.toast(authErr(error.message), 'error'); }
+      ls.set('sa-login-at', String(Date.now())); redraw = null; boot();
+    });
+  }
+  // forgot password: Supabase e-mails a link; it opens Student Life, which has the "set a new password" screen
+  function forgotScreen(sentTo = '', email = '') {
+    redraw = () => forgotScreen(sentTo, email);
+    authPage(`<form class="login auth-form" id="fp" novalidate>${welcomeHtml(esc(t('forgotT')), esc(t('forgotSub')))}
+      ${sentTo ? noticeHtml('mail-check', t('sent')(esc(sentTo))) : ''}
+      <div class="field"><label>${esc(t('email'))} <span class="req">*</span></label>${fieldIc('mail', `<input class="input" type="email" name="email" required autocomplete="email" placeholder="name@thk.ac.th" value="${esc(sentTo || email)}">`)}</div>
+      ${submitBtn(t('sendLink'))}
+      <a href="#" class="auth-alt" data-back>${icon('arrow-left', 'i16')} ${esc(t('back'))}</a>
+    </form>`);
+    const f = $('#fp');
+    f.email.focus();
+    f.querySelector('[data-back]').addEventListener('click', (e) => { e.preventDefault(); signInScreen('', f.email.value.trim()); });
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!f.checkValidity()) { f.reportValidity(); return; }
+      const b = f.querySelector('button[type=submit]'), m = f.email.value.trim();
+      busy(b, true);
+      const { error } = await sb.auth.resetPasswordForEmail(m, { redirectTo: SL_URL });
+      if (error) { busy(b, false, t('sendLink')); return UI.toast(authErr(error.message), 'error'); }
+      forgotScreen(m);
+    });
   }
   async function boot() {
     try {

@@ -49,3 +49,14 @@
 .rq .pics{display:flex;flex-wrap:wrap;gap:6px}
 .rq .pics img{width:110px;height:82px;object-fit:cover}
 @media print{@page{size:A4;margin:10mm}}
+
+/* sign-in page in the Student Life look, without the left picture panel (8 Dec 2026) */
+.auth.auth-solo{grid-template-columns:1fr;min-height:100vh}
+.auth-solo .auth-side{padding:22px 32px}
+.auth-solo .auth-side-top{justify-content:flex-start}
+@media (max-width:900px){
+  .auth.auth-solo{min-height:100vh}
+  .auth-solo .auth-side{padding:16px}
+  .auth-solo .auth-logo{display:grid;width:64px;height:64px}
+  .auth-solo .auth-logo img{width:54px;height:54px}
+}
