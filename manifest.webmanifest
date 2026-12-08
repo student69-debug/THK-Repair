@@ -1,7 +1,7 @@
 {
-  "name": "THK-Repair · ระบบแจ้งซ่อม",
-  "short_name": "THK-Repair",
-  "description": "ระบบแจ้งซ่อมอาคารสถานที่ ร.ร.ธรรมศาสตร์คลองหลวงวิทยาคม",
+  "name": "TK-ONE SERVICE · กลุ่มบริหารงานทั่วไป",
+  "short_name": "TK-ONE SERVICE",
+  "description": "TK-ONE SERVICE กลุ่มบริหารงานทั่วไป ร.ร.ธรรมศาสตร์คลองหลวงวิทยาคม",
   "lang": "th",
   "start_url": "./",
   "scope": "./",

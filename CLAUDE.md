@@ -88,7 +88,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261208k` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261208l` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
@@ -218,6 +218,30 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
   donut with totals and %, line "เสร็จแล้ว / ไม่อนุมัติ / รออนุมัติ". A doc no links to the request only when the person may already read it. Loaded with the home page
   (`Store.loadDash`) and every minute while on the home page (redrawn only when something but the time changed). Until the migration runs the card says
   "ภาพรวมยังไม่พร้อม". 4 columns ≥ 1100 px, 2 columns below, phones 2 per row. Checked headless with made-up numbers at 375 / 768 / 1280 (+1366): nothing wider than the screen.
+
+## Round 5 (8 Dec 2026 night, ?v=20261208l): name TK-ONE SERVICE, admin approves, จัดซื้อ-จ้าง, print, sidebar
+
+- **Name:** the site is now **TK-ONE SERVICE · กลุ่มบริหารงานทั่วไป** (sidebar, page title, PWA manifest, sw notification title, sign-in footer); the school line stays.
+  The repo / URL / folder are still THK-Repair (renaming them would break links and installed apps).
+- **Sign-in:** logo fills its round frame (`transform: scale(1.12)`, 96 px, 76 px on phones) and the welcome block is centred (`.auth-solo .auth-welcome`).
+- **Admin approves (migration repair_procurement_admin_approve, applied):** a repair admin already counted as an approver; now a repair admin may also approve their OWN
+  request (a plain approver still may not). Site: `canApprove(x)` used by the bell, the card, the รออนุมัติ list and the button. Note: on 8 Dec 2026 the only approver
+  account was also an admin, so the test of "approver-only may not approve own" used a temporary role (rolled back).
+- **จัดซื้อ-จ้าง (same migration):** status waiting_procurement is shown as **จัดซื้อ-จ้าง** everywhere (badge, dashboard, detail, print report line
+  "จัดซื้อ-จ้าง: <kind>: <reason>"). It can start from assigned or in_progress (internal technician could not fix it), by the assigned technician OR an approver / admin
+  (`procOk`), dialog = kind (จัดซื้อวัสดุ / อะไหล่, จัดจ้างช่างภายนอก, จัดซื้อและจัดจ้าง) + reason (stored together in wait_note); requester AND approvers / admins
+  (except the caller) are notified (tag repair-procure). From จัดซื้อ-จ้าง: "กลับมาซ่อมต่อ" (→ in_progress) or "บันทึกผล (จัดซื้อ-จ้างเสร็จ)" by the technician or an
+  approver / admin; an approver may NOT record done outside จัดซื้อ-จ้าง. Rolled-back test 9 / 9 + 1 PASS.
+- **Print:** `@page` margin 0 → the browser prints no header / footer; the PDF file name (`pdfName`) is printed at the top right corner (`.fname`);
+  approver's signature, name and date are no longer printed — only the ✓ in อนุมัติดำเนินการ, and the bracket always says นางสาวอรอนงค์ ครองพงษ์;
+  the work-head line shows the technician's signature only when the job is completed (the name in brackets stays the work head of the job type);
+  every signature on the print is cut to its strokes at print time (`trimSignImg`: fetch the signed link → canvas → PNG data URL; failure keeps the original), so old
+  signatures sit centred too. Checked: 1 A4 page.
+- **Dashboard:** "งานอาคารสถานที่และสาธารณูปโภค" / "Facility & Utilities"; queue per type ordered by urgency (ฉุกเฉิน → เร่งด่วน → ปกติ) then the lower doc number
+  (`URANK`, `docKey`), sorted in the page.
+- **Sidebar:** groups that fold (แจ้งซ่อมอาคารสถานที่, คลังพัสดุ, ระบบ; `data-fold`, saved in localStorage tk-nav-fold) and, on computers (> 820 px), the ☰ button
+  narrows the sidebar to icons (`.shell.nav-mini`, saved in tk-nav-mini); a group button in the narrow mode opens the full sidebar. Phones keep the slide-in menu.
+  Future services (จองห้องประชุม, ขอใช้รถ, งานความปลอดภัย) = one more `grp(...)` each in `nav()`.
 
 ## State on 8 Dec 2026 and what is open
 

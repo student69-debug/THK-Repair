@@ -2,7 +2,7 @@
    It caches no pages and no data; the only thing kept is the badge number (shared 'sa-badge' cache with Student Life, same origin).
    The push pipe is Student Life's: a device registered here also receives Student Life notices of the same person,
    so a tap on a non-repair notice opens Student Life. */
-const V = '20261208f';
+const V = '20261208l';
 const ICON = 'img/icon-192.png?v=' + V;
 const SL = '../Student-Affairs---Thk/';
 
@@ -29,8 +29,8 @@ async function badgeSet(n) {
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: e.data ? e.data.text() : '' }; }
-  let title = String(d.title || 'THK-Repair'), body = String(d.body || '');
-  if (d.tag === 'test') { title = 'THK-Repair'; body = 'การแจ้งเตือนของระบบแจ้งซ่อมใช้งานได้แล้วบนเครื่องนี้'; }
+  let title = String(d.title || 'TK-ONE SERVICE'), body = String(d.body || '');
+  if (d.tag === 'test') { title = 'TK-ONE SERVICE'; body = 'การแจ้งเตือนของ TK-ONE SERVICE ใช้งานได้แล้วบนเครื่องนี้'; }
   e.waitUntil(Promise.all([
     self.registration.showNotification(title, { body, icon: ICON, badge: ICON, tag: d.tag || undefined, renotify: !!d.tag, data: { url: d.url || '#/' } }),
     badgeAdd(1),

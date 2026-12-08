@@ -48,7 +48,7 @@
 .rq .signs .ln{border-top:1px dotted #000;min-width:160px;padding-top:2px}
 .rq .pics{display:flex;flex-wrap:wrap;gap:6px}
 .rq .pics img{width:110px;height:82px;object-fit:cover}
-@media print{@page{size:A4;margin:10mm}}
+@media print{@page{size:A4;margin:0}}  /* margin 0 = the browser prints no header / footer (title, date, address); the sheet has its own padding */
 /* the school's paper form (8 Dec 2026) */
 @font-face{font-family:"TH Sarabun New";src:url("../fonts/THSarabunNew.ttf?v=20261208h") format("truetype");font-weight:400;font-display:block}
 @font-face{font-family:"TH Sarabun New";src:url("../fonts/THSarabunNew-Bold.ttf?v=20261208h") format("truetype");font-weight:700;font-display:block}
@@ -128,3 +128,29 @@
   .dsh-two{padding:6px 10px 12px}.dsh-row{grid-template-columns:78px minmax(0,1fr)}.dsh-bl{font-size:12px}.dsh-donut{width:150px;height:150px}}
 .rq2 .dot.keep{border-bottom:1px dotted #000}.rq2 .dot.c{text-align:center}
 .rq2 .sg .dot{text-align:center}
+/* the file name, printed at the top right corner of the paper (owner, 8 Dec 2026) */
+.rq2 .fname{position:absolute;top:-9mm;right:-8mm;font-size:11pt;white-space:nowrap}
+/* sign-in: round logo filling its frame, everything centred (owner, 8 Dec 2026) */
+.auth-solo .auth-welcome{align-items:center;text-align:center}
+.auth-solo .auth-logo{width:96px;height:96px;margin:0 auto 12px;overflow:hidden}
+.auth-solo .auth-logo img{width:100%;height:100%;border-radius:50%;object-fit:cover;transform:scale(1.12)}
+@media (max-width:640px){.auth-solo .auth-logo{display:grid;width:76px;height:76px}.auth-solo .auth-logo img{width:100%;height:100%}}
+/* sidebar: folding groups + a narrow icons-only mode on computers (owner, 8 Dec 2026) */
+.nav-grp{display:flex;flex-direction:column;gap:2px}
+.nav-gh{display:flex;align-items:center;gap:10px;width:100%;padding:12px 12px 6px;background:none;border:0;color:var(--navy-300);font:500 13px var(--font-display);cursor:pointer;text-align:left;border-radius:var(--radius-sm)}
+.nav-gh:hover{color:var(--white)}
+.nav-gh svg{width:16px;height:16px;flex:none}
+.nav-gh .nav-chev{margin-left:auto;transition:transform .18s}
+.nav-grp.folded .nav-chev{transform:rotate(-90deg)}
+.nav-grp.folded .nav-gb{display:none}
+.nav-gb{display:flex;flex-direction:column;gap:2px}
+@media (min-width:821px){
+  .topbar .menu-btn{display:inline-grid}
+  .shell{transition:grid-template-columns .2s}
+  .shell.nav-mini{grid-template-columns:72px minmax(0,1fr)}
+  .nav-mini .brand{padding:16px 15px;justify-content:center}
+  .nav-mini .brand-text,.nav-mini .nav a span,.nav-mini .nav-gh span,.nav-mini .nav-chev,.nav-mini .sidebar-about,.nav-mini .nav-label{display:none}
+  .nav-mini .nav a{justify-content:center;padding:10px}
+  .nav-mini .nav-gh{justify-content:center;padding:10px 0 4px;border-top:1px solid rgba(255,255,255,.08);border-radius:0}
+  .nav-mini .nav-grp.folded .nav-gb{display:flex}
+}

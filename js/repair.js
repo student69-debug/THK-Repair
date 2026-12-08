@@ -88,7 +88,7 @@
   const CAT = { AIR: ['งานเครื่องปรับอากาศ', 'air-vent'], ELEC: ['งานไฟฟ้า', 'zap'], PLUMB: ['งานประปา', 'droplet'], PLACE: ['งานสถานที่', 'building-2'] };
   const ST = {
     draft: ['ร่าง', 'b-neutral'], pending_approval: ['รออนุมัติ', 'b-warning'], rejected: ['ไม่อนุมัติ', 'b-danger'], approved: ['อนุมัติแล้ว · รอมอบหมายช่าง', 'b-info'],
-    assigned: ['มอบหมายช่างแล้ว', 'b-info'], in_progress: ['กำลังดำเนินการ', 'b-navy'], waiting_procurement: ['รอจัดซื้อ / รออะไหล่', 'b-warning'],
+    assigned: ['มอบหมายช่างแล้ว', 'b-info'], in_progress: ['กำลังดำเนินการ', 'b-navy'], waiting_procurement: ['จัดซื้อ-จ้าง', 'b-warning'],
     completed: ['ซ่อมเสร็จแล้ว', 'b-success'], cancelled: ['ยกเลิก', 'b-neutral'],
   };
   const URG = { normal: 'ปกติ', urgent: 'เร่งด่วน', emergency: 'ฉุกเฉิน' };
@@ -118,7 +118,7 @@
   // a <select> of a list; a saved value that is no longer in the list stays as its own option so nothing is lost
   const opts = (list, cur) => `<option value="">— เลือก —</option>${(cur && !list.includes(cur) ? [cur, ...list] : list).map((o) => `<option value="${esc(o)}" ${o === cur ? 'selected' : ''}>${esc(o)}</option>`).join('')}`;
   const RES = { fixed: 'ซ่อมเสร็จใช้งานได้', partial: 'ซ่อมได้บางส่วน', not_fixed: 'ซ่อมไม่ได้' };
-  const ACT = { draft: 'บันทึกร่าง', submit: 'ส่งคำร้อง', approve: 'อนุมัติ', reject: 'ไม่อนุมัติ', assign: 'มอบหมายช่าง', start: 'เริ่มดำเนินการ', wait: 'รอจัดซื้อ / อะไหล่', resume: 'ดำเนินการต่อ', done: 'บันทึกผลการซ่อม', cancel: 'ยกเลิก' };
+  const ACT = { draft: 'บันทึกร่าง', submit: 'ส่งคำร้อง', approve: 'อนุมัติ', reject: 'ไม่อนุมัติ', assign: 'มอบหมายช่าง', start: 'เริ่มดำเนินการ', wait: 'ส่งจัดซื้อ-จ้าง (ช่างภายในซ่อมไม่ได้)', resume: 'กลับมาซ่อมต่อ', done: 'บันทึกผลการซ่อม', cancel: 'ยกเลิก' };
   const badge = (s) => `<span class="badge ${(ST[s] || ['', 'b-neutral'])[1]}">${esc((ST[s] || [s])[0])}</span>`;
   const catText = (c) => (CAT[c] || [c])[0];
   const me = () => (Store.profile ? Store.profile.id : '');
@@ -126,19 +126,30 @@
   const OPEN = ['pending_approval', 'approved', 'assigned', 'in_progress', 'waiting_procurement'];
 
   /* who should act now (for the bell, the cards and the "waits on me" lists) */
-  const waitsOnMe = (x) => (x.status === 'pending_approval' && Store.has('approver') && x.requester_id !== me())
+  // approvers may not approve their own request; a repair admin may (owner, 8 Dec 2026: "ผู้ดูแลระบบ มีสิทธิ์การอนุมัติงานได้ เหมือนกับ ผู้อนุมัติงาน")
+  const canApprove = (x) => x.status === 'pending_approval' && Store.has('approver') && (x.requester_id !== me() || Store.isAdmin());
+  // จัดซื้อ-จ้าง: the assigned technician could not fix it in-house; approvers / admins may move it too
+  const procOk = (x) => x.assign_to === me() || Store.has('approver');
+  const waitsOnMe = (x) => canApprove(x)
     || (x.status === 'approved' && (Store.has('approver') || Store.has('admin')))
-    || (['assigned', 'in_progress', 'waiting_procurement'].includes(x.status) && x.assign_to === me());
+    || (['assigned', 'in_progress'].includes(x.status) && x.assign_to === me()) || (x.status === 'waiting_procurement' && procOk(x));
 
   /* ---- shell ---- */
   const $ = (s, r = document) => r.querySelector(s);
   let route = '';
+  // folded menu groups and the narrow (icons only) sidebar are remembered on this device
+  const navFold = () => new Set(String(ls.get('tk-nav-fold') || '').split(',').filter(Boolean));
   function nav() {
     const is = (p) => route === p || route.startsWith(p + '?');
-    const a = (href, ic, label) => `<a href="#/${href}" class="${is(href) ? 'active' : ''}">${icon(ic)}<span>${esc(label)}</span></a>`;
-    $('#nav').innerHTML = a('', 'layout-dashboard', 'หน้าแรก') + a('new', 'square-pen', 'แจ้งซ่อม') + a('mine', 'list', 'คำร้องของฉัน')
-      + (Store.staff() ? `<div class="nav-label">งานซ่อม</div>${Store.has('approver') ? a('approve', 'stamp', 'รออนุมัติ') : ''}${Store.has('technician') ? a('work', 'wrench', 'งานของช่าง') : ''}${a('all', 'folder-open', 'ทุกรายการ')}${a('inv', 'package', 'คลังพัสดุ')}` : '')
-      + (Store.isAdmin() ? `<div class="nav-label">ระบบ</div>${a('roles', 'users', 'ผู้ใช้และสิทธิ์')}` : '');
+    const a = (href, ic, label) => `<a href="#/${href}" class="${is(href) ? 'active' : ''}" title="${esc(label)}">${icon(ic)}<span>${esc(label)}</span></a>`;
+    // one folding group per service (owner, 8 Dec 2026: the sidebar folds, ready for room booking, vehicle requests and safety later)
+    const fold = navFold();
+    const grp = (id, ic, label, html) => (html ? `<div class="nav-grp${fold.has(id) ? ' folded' : ''}"><button type="button" class="nav-gh" data-fold="${id}" aria-expanded="${!fold.has(id)}" title="${esc(label)}">${icon(ic)}<span>${esc(label)}</span>${icon('chevron-down', 'i16 nav-chev')}</button><div class="nav-gb">${html}</div></div>` : '');
+    $('#nav').innerHTML = a('', 'layout-dashboard', 'หน้าแรก')
+      + grp('repair', 'wrench', 'แจ้งซ่อมอาคารสถานที่', a('new', 'square-pen', 'แจ้งซ่อม') + a('mine', 'list', 'คำร้องของฉัน')
+        + (Store.staff() ? `${Store.has('approver') ? a('approve', 'stamp', 'รออนุมัติ') : ''}${Store.has('technician') ? a('work', 'hammer', 'งานของช่าง') : ''}${a('all', 'folder-open', 'ทุกรายการ')}` : ''))
+      + grp('store', 'package', 'คลังพัสดุ', Store.staff() ? a('inv', 'boxes', 'รายการพัสดุ') : '')
+      + grp('sys', 'settings', 'ระบบ', Store.isAdmin() ? a('roles', 'users', 'ผู้ใช้และสิทธิ์') : '');
   }
   function setPage(title, html) {
     $('#page-title').textContent = title;
@@ -160,18 +171,21 @@
   /* ---- home dashboard: the same for every role (owner, 8 Dec 2026; layout of the old "งานสาธารณูปโภค Utilities THK" board) ---- */
   const DCAT = [['AIR', 'งานเครื่องปรับอากาศ', 'snowflake', '#4285f4'], ['ELEC', 'งานอุปกรณ์ไฟฟ้า', 'zap', '#f4a14d'],
     ['PLUMB', 'งานน้ำและประปา', 'droplets', '#26b5c9'], ['PLACE', 'งานอาคารสถานที่', 'hammer', '#a57de0']];
-  const QST = { in_progress: ['กำลังซ่อม', 'go'], waiting_procurement: ['รอจัดซื้อ / อะไหล่', 'wait'], assigned: ['มอบหมายช่างแล้ว', 'next'], approved: ['อนุมัติแล้ว · รอช่าง', 'next'] };
+  const QST = { in_progress: ['กำลังซ่อม', 'go'], waiting_procurement: ['จัดซื้อ-จ้าง', 'wait'], assigned: ['มอบหมายช่างแล้ว', 'next'], approved: ['อนุมัติแล้ว · รอช่าง', 'next'] };
+  const URANK = { emergency: 0, urgent: 1, normal: 2 };
+  const docKey = (d) => { const m = String(d || '').match(/(\d{4})-(\d+)$/); return m ? m[1] + m[2].padStart(6, '0') : String(d || ''); };
   const bOrder = (b) => { const i = BUILDINGS.indexOf(b); return i < 0 ? 99 : i; };
   function dashHtml() {
     const D = Store.dash;
     const head = `<div class="dsh-head"><img src="img/school-logo.png?v=20261208i" alt=""><div class="dsh-sch"><b>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</b><span>Thammasat Khlongluang Withayakhom School</span></div>
-      <div class="dsh-unit"><b>งานสาธารณูปโภค</b><span>Utilities THK</span></div></div>`;
+      <div class="dsh-unit"><b>งานอาคารสถานที่และสาธารณูปโภค</b><span>Facility &amp; Utilities</span></div></div>`;
     if (D === undefined) return `<div class="card dsh">${head}<div class="muted" style="padding:16px">กำลังโหลดภาพรวม…</div></div>`;
     if (!D) return `<div class="card dsh">${head}<div class="notice warn" style="margin:12px">ภาพรวมยังไม่พร้อม (ผู้ดูแลต้องติดตั้ง repair_dashboard ในฐานข้อมูลก่อน)</div></div>`;
     const visible = new Set(Store.list.map((x) => x.id));
     // the queue: per type of job, first = the job the team is on now, the rest = next in line (order made by the database)
     const cards = DCAT.map(([k, label, ic, col]) => {
-      const q = (D.queue || []).filter((x) => x.category === k), top = q[0];
+      // urgency first (ฉุกเฉิน → เร่งด่วน → ปกติ), then the lower document number (owner, 8 Dec 2026)
+      const q = (D.queue || []).filter((x) => x.category === k).sort((a, b) => (URANK[a.urgency] ?? 2) - (URANK[b.urgency] ?? 2) || docKey(a.doc_no).localeCompare(docKey(b.doc_no))), top = q[0];
       const where = (x) => [x.building, x.room ? 'ห้อง ' + x.room : '', !x.room && x.place ? x.place : ''].filter(Boolean);
       const doc = (x) => (visible.has(x.id) ? `<a href="#/r/${esc(x.id)}">${esc(x.doc_no || '-')}</a>` : esc(x.doc_no || '-'));
       return `<div class="dsh-q ${top ? 'st-' + QST[top.status][1] : 'st-none'}" style="--c:${col}"><div class="dsh-qh">${icon(ic)}<span>${esc(label)}</span></div>
@@ -208,7 +222,7 @@
     if (Store.dash === undefined) Store.loadDash().then(() => { if (/^#?\/?$/.test(location.hash)) home(); });
     const L = Store.list, mine = L.filter((x) => x.requester_id === me());
     const cards = [card('คำร้องของฉันที่ยังไม่เสร็จ', mine.filter((x) => OPEN.includes(x.status)).length, 'mine', 'tone-navy', 'list')];
-    if (Store.has('approver')) cards.push(card('รออนุมัติ', L.filter((x) => x.status === 'pending_approval' && x.requester_id !== me()).length, 'approve', 'tone-amber', 'stamp'));
+    if (Store.has('approver')) cards.push(card('รออนุมัติ', L.filter(canApprove).length, 'approve', 'tone-amber', 'stamp'));
     if (Store.has('approver') || Store.has('admin')) cards.push(card('อนุมัติแล้ว รอมอบหมายช่าง', L.filter((x) => x.status === 'approved').length, 'all?st=approved', 'tone-blue', 'user-plus'));
     if (Store.has('technician')) cards.push(card('งานของฉัน (ช่าง)', L.filter((x) => x.assign_to === me() && ['assigned', 'in_progress', 'waiting_procurement'].includes(x.status)).length, 'work', 'tone-green', 'wrench'));
     if (Store.staff()) cards.push(card('กำลังดำเนินการทั้งหมด', L.filter((x) => ['assigned', 'in_progress', 'waiting_procurement'].includes(x.status)).length, 'all?st=open', 'tone-navy', 'hammer'));
@@ -225,7 +239,7 @@
     const L = Store.list;
     let list, title;
     if (kind === 'mine') { list = L.filter((x) => x.requester_id === me()); title = 'คำร้องของฉัน'; }
-    else if (kind === 'approve') { list = L.filter((x) => x.status === 'pending_approval' && x.requester_id !== me()); title = 'รออนุมัติ'; }
+    else if (kind === 'approve') { list = L.filter(canApprove); title = 'รออนุมัติ'; }
     else if (kind === 'work') { list = L.filter((x) => x.assign_to === me()); list.sort((a, b) => (OPEN.includes(b.status) - OPEN.includes(a.status))); title = 'งานของช่าง'; }
     else { list = L; title = 'ทุกรายการ'; }
     const st = q.get('st') || '', cat = q.get('cat') || '', s = (q.get('q') || '').trim().toLowerCase();
@@ -366,14 +380,13 @@
     const b = (a, label, cls = 'secondary', ic = 'check') => `<button class="btn ${cls}" data-act="${a}">${icon(ic, 'i16')}${label}</button>`;
     const btns = [];
     if (x.status === 'draft' && x.requester_id === me()) btns.push(`<a class="btn primary" href="#/edit/${esc(x.id)}">${icon('pencil', 'i16')}แก้ไข / ส่งคำร้อง</a>`);
-    if (x.status === 'pending_approval' && Store.has('approver') && x.requester_id !== me()) btns.push(b('approve', 'อนุมัติ', 'primary', 'stamp'), b('reject', 'ไม่อนุมัติ', 'ghost', 'x'));
+    if (canApprove(x)) btns.push(b('approve', 'อนุมัติ', 'primary', 'stamp'), b('reject', 'ไม่อนุมัติ', 'ghost', 'x'));
     if (['approved', 'assigned', 'in_progress', 'waiting_procurement'].includes(x.status) && (Store.has('approver') || Store.has('admin'))) btns.push(b('assign', x.assign_to ? 'เปลี่ยนช่าง' : 'มอบหมายช่าง', x.status === 'approved' ? 'primary' : 'secondary', 'user-plus'));
-    if (x.assign_to === me()) {
-      if (x.status === 'assigned') btns.push(b('start', 'เริ่มดำเนินการ', 'primary', 'play'));
-      if (x.status === 'in_progress') btns.push(b('wait', 'รอจัดซื้อ / อะไหล่', 'ghost', 'pause'));
-      if (x.status === 'waiting_procurement') btns.push(b('resume', 'ดำเนินการต่อ', 'secondary', 'play'));
-      if (['in_progress', 'waiting_procurement'].includes(x.status)) btns.push(b('done', 'บันทึกผลการซ่อม', 'primary', 'circle-check'));
-    }
+    if (x.assign_to === me() && x.status === 'assigned') btns.push(b('start', 'เริ่มดำเนินการ', 'primary', 'play'));
+    if (x.assign_to === me() && x.status === 'in_progress') btns.push(b('done', 'บันทึกผลการซ่อม', 'primary', 'circle-check'));
+    // ช่างภายในซ่อมไม่ได้ → จัดซื้อ-จ้าง → (ของมา / ผู้รับจ้างเสร็จ) กลับมาซ่อมต่อ หรือบันทึกผล
+    if (['assigned', 'in_progress'].includes(x.status) && procOk(x)) btns.push(b('wait', 'ซ่อมไม่ได้ · ส่งจัดซื้อ-จ้าง', 'ghost', 'shopping-cart'));
+    if (x.status === 'waiting_procurement' && procOk(x)) btns.push(b('resume', 'กลับมาซ่อมต่อ', 'secondary', 'play'), b('done', 'บันทึกผล (จัดซื้อ-จ้างเสร็จ)', 'primary', 'circle-check'));
     if ((x.requester_id === me() && ['draft', 'pending_approval'].includes(x.status)) || (Store.has('admin') && !['completed', 'cancelled'].includes(x.status))) btns.push(b('cancel', 'ยกเลิกคำร้อง', 'ghost', 'ban'));
     if (x.status !== 'draft') btns.push(b('print', 'พิมพ์ / PDF', 'secondary', 'printer'));
     const jobInv = Store.staff() && !['draft', 'pending_approval', 'rejected', 'cancelled'].includes(x.status);
@@ -386,7 +399,7 @@
         ${kv('วันที่แจ้ง', x.submitted_at ? fmtDate(x.submitted_at, true) : '')}
         ${kv('ผลอนุมัติ', x.approve_at ? `${esc(x.status === 'rejected' ? 'ไม่อนุมัติ' : 'อนุมัติ')} โดย ${esc(x.approve_name)} · ${fmtDate(x.approve_at, true)}${x.approve_note ? '<br>' + esc(x.approve_note) : ''}` : '')}
         ${kv('ช่างผู้รับผิดชอบ', x.assign_name ? esc(x.assign_name) + ` <span class="muted small">(มอบหมายโดย ${esc(x.assign_by_name || '')})</span>` : '')}
-        ${kv('รอจัดซื้อ / อะไหล่', esc(x.status === 'waiting_procurement' ? x.wait_note || '' : ''))}
+        ${kv('จัดซื้อ-จ้าง', esc(x.wait_note || ''))}
         ${kv('การดำเนินงาน', esc(x.work_note || ''))}${kv('ผลการซ่อม', esc(RES[x.result] || ''))}
         ${kv('วัสดุที่ใช้', (x.materials || []).map((m) => esc(`${m.name} ${m.qty} ${m.unit}${Number(m.cost) ? ' · ' + Number(m.cost).toLocaleString('th-TH') + ' บาท' : ''}`)).join('<br>'))}
         ${kv('ค่าใช้จ่ายจริง', x.cost != null ? Number(x.cost).toLocaleString('th-TH') + ' บาท' : '')}${kv('ยกเลิก', esc(x.status === 'cancelled' ? x.cancel_note || 'ผู้แจ้งยกเลิกเอง' : ''))}
@@ -414,10 +427,18 @@
           onSubmit: async (v) => { await Store.act(x.id, 'cancel', { note: v.note }); await after('ยกเลิกแล้ว'); } });
         return;
       }
-      if (a === 'reject' || a === 'wait') {
-        UI.dialog({ title: a === 'reject' ? 'ไม่อนุมัติ ' + x.doc_no : 'รอจัดซื้อ / รออะไหล่', submitLabel: a === 'reject' ? 'ไม่อนุมัติ' : 'บันทึก', submitClass: a === 'reject' ? 'accent' : 'primary',
-          body: `<div class="field full"><label>${a === 'reject' ? 'เหตุผลที่ไม่อนุมัติ' : 'รออะไร (เช่น สั่งคอมเพรสเซอร์ใหม่)'} <span class="req">*</span></label><textarea class="input" name="note" rows="3" maxlength="1000" required minlength="3"></textarea></div>`,
-          onSubmit: async (v) => { await Store.act(x.id, a, { note: v.note }); await after(a === 'reject' ? 'บันทึกไม่อนุมัติแล้ว' : 'บันทึกแล้ว'); } });
+      if (a === 'wait') {
+        UI.dialog({ title: 'ส่งจัดซื้อ-จ้าง ' + x.doc_no, submitLabel: 'ส่งจัดซื้อ-จ้าง', submitClass: 'primary',
+          body: `<div class="notice info">ใช้เมื่อช่างภายในซ่อมเองไม่ได้ ต้องซื้อวัสดุ / อะไหล่ หรือจ้างช่างภายนอก · ผู้แจ้งและผู้อนุมัติได้รับแจ้งเตือน</div>
+            <div class="field full"><label>ประเภท <span class="req">*</span></label><select class="select" name="kind" required><option value="">— เลือก —</option><option>จัดซื้อวัสดุ / อะไหล่</option><option>จัดจ้างช่างภายนอก</option><option>จัดซื้อและจัดจ้าง</option></select></div>
+            <div class="field full"><label>เหตุผลที่ซ่อมเองไม่ได้ และรายการที่ต้องจัดซื้อ-จ้าง <span class="req">*</span></label><textarea class="input" name="note" rows="3" maxlength="900" required minlength="3" placeholder="เช่น คอมเพรสเซอร์เสีย ต้องซื้อใหม่ 1 ตัว"></textarea></div>`,
+          onSubmit: async (v) => { await Store.act(x.id, 'wait', { note: `${v.kind}: ${v.note}` }); await after('ส่งจัดซื้อ-จ้างแล้ว'); } });
+        return;
+      }
+      if (a === 'reject') {
+        UI.dialog({ title: 'ไม่อนุมัติ ' + x.doc_no, submitLabel: 'ไม่อนุมัติ', submitClass: 'accent',
+          body: `<div class="field full"><label>เหตุผลที่ไม่อนุมัติ <span class="req">*</span></label><textarea class="input" name="note" rows="3" maxlength="1000" required minlength="3"></textarea></div>`,
+          onSubmit: async (v) => { await Store.act(x.id, a, { note: v.note }); await after('บันทึกไม่อนุมัติแล้ว'); } });
         return;
       }
       if (a === 'approve' || a === 'assign') {
@@ -488,10 +509,11 @@
     const signAt = (p) => (p ? pic(p, 'alt=""') : '');
     const dr = at ? at.toLocaleString('en-GB', { timeZone: 'Asia/Bangkok', hour12: false }).replace(',', '') : '';
     const mats = (x.materials || []).map((m) => `${m.name} ${m.qty} ${m.unit}`).join(', ');
-    const report = [x.work_note, x.result && 'ผลการซ่อม: ' + (RES[x.result] || x.result), mats && 'วัสดุที่ใช้: ' + mats,
+    const report = [x.wait_note && 'จัดซื้อ-จ้าง: ' + x.wait_note, x.work_note, x.result && 'ผลการซ่อม: ' + (RES[x.result] || x.result), mats && 'วัสดุที่ใช้: ' + mats,
       x.cost != null && 'ค่าใช้จ่าย ' + Number(x.cost).toLocaleString('th-TH') + ' บาท', x.done_at && 'เสร็จเมื่อ ' + fmtDate(x.done_at, true)].filter(Boolean).join(' · ');
     const ok = x.approve_at && x.status !== 'rejected', no = x.status === 'rejected';
     return `<div class="rq rq2">
+      <div class="fname">${esc(pdfName(x))}</div>
       <div class="docno">${esc(x.doc_no || 'ร่าง')}</div>
       <div class="logo"><img src="img/school-logo.png?v=20261208h" alt=""></div>
       <h2>ใบคำร้องขอดำเนินการซ่อมงานอาคารสถานที่ และงานสาธารณูปโภค<br>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</h2>
@@ -512,10 +534,10 @@
       <p class="sec2">รายงานผลการดำเนินการแจ้งซ่อมงานอาคารสถานที่ และงานสาธารณูปโภค</p>
       <p>${dot(report, '100%', 'keep')}</p>
       <div class="two"><div></div>
-        <div class="sg">ลงชื่อ <span class="sl"></span><div>( ${esc((WORK_HEAD[x.category] || [''])[0])} )</div><div>หัวหน้างาน ${esc((WORK_HEAD[x.category] || ['', 'สาธารณูปโภค'])[1])}</div></div></div>
+        <div class="sg">ลงชื่อ <span class="sl">${x.status === 'completed' ? signAt(x.done_sign) : ''}</span><div>( ${esc((WORK_HEAD[x.category] || [''])[0])} )</div><div>หัวหน้างาน ${esc((WORK_HEAD[x.category] || ['', 'สาธารณูปโภค'])[1])}</div></div></div>
       <div class="two">
         <div class="sg l">ความเห็นรองผู้อำนวยการ<div>${tick(ok)} อนุมัติดำเนินการ</div><div>${tick(no)} ไม่อนุมัติ</div>${x.approve_note ? `<div class="muted2">${esc(x.approve_note)}</div>` : ''}</div>
-        <div class="sg">ลงชื่อ <span class="sl">${signAt(x.approve_sign)}</span><div>( ${esc(x.approve_name || DEPUTY[0])} )</div><div>${esc(DEPUTY[1])}</div>${x.approve_at ? `<div class="tiny">${fmtDate(x.approve_at, true)}</div>` : ''}</div></div>
+        <div class="sg">ลงชื่อ <span class="sl"></span><div>( ${esc(DEPUTY[0])} )</div><div>${esc(DEPUTY[1])}</div></div></div>
       ${(x.after_photos || []).length ? `<div class="after"><p>รูปหลังซ่อม</p><div class="pics">${x.after_photos.map((p) => pic(p, 'alt=""')).join('')}</div></div>` : ''}
     </div>`;
   }
@@ -527,11 +549,31 @@
     const name = String(x.requester_name || 'แจ้งซ่อม').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
     return `${name} ${p.day}_${p.month}_${p.year} ${p.hour === '24' ? '00' : p.hour}_${p.minute}_${p.second}`;
   }
+  // a signature picture → the same picture cut to its strokes (+ margin); on any failure the original stays
+  async function trimSignImg(img) {
+    try {
+      if (!img.src) return;
+      const res = await fetch(img.src); if (!res.ok) return;
+      const bm = await createImageBitmap(await res.blob());
+      const c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height;
+      const g = c.getContext('2d'); g.drawImage(bm, 0, 0);
+      const px = g.getImageData(0, 0, c.width, c.height).data;
+      let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+      for (let y = 0; y < c.height; y += 2) for (let x = 0; x < c.width; x += 2) { const i = (y * c.width + x) * 4; if (px[i] < 200 || px[i + 1] < 200) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+      if (x1 < 0) return;
+      const m = 6; x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(c.width - 1, x1 + m); y1 = Math.min(c.height - 1, y1 + m);
+      const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
+      o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+      await new Promise((ok) => { img.onload = img.onerror = ok; img.src = o.toDataURL('image/png'); });
+    } catch (e) { /* keep the original */ }
+  }
   async function printForm(x) {
     const html = formHtml(x);
     const sheet = $('#print-sheet');
     sheet.innerHTML = html;
     await UI.hydratePhotos(sheet);
+    // signatures saved before 8 Dec 2026 still carry the empty canvas around them: cut each to its strokes so it sits centred on its line
+    await Promise.all([...sheet.querySelectorAll('.sl img')].map(trimSignImg));
     await Promise.all([...sheet.querySelectorAll('img')].map((i) => (i.complete ? 0 : new Promise((ok) => { i.onload = i.onerror = ok; }))));
     // TH Sarabun New is loaded only for the form: wait for it so the print is not in the fallback font
     try { await Promise.all([document.fonts.load('16pt "TH Sarabun New"'), document.fonts.load('bold 16pt "TH Sarabun New"')]); } catch (e) { /* print anyway */ }
@@ -914,16 +956,16 @@
       email: 'อีเมล', password: 'รหัสผ่าน', forgot: 'ลืมรหัสผ่าน?', remember: 'จดจำฉัน 30 วัน', rememberHint: 'ถ้าปิด ระบบจะออกจากระบบเมื่อปิดเบราว์เซอร์ (เหมาะกับเครื่องที่ใช้ร่วมกัน)',
       signIn: 'เข้าสู่ระบบ', working: 'กำลังดำเนินการ…', or: 'หรือ', google: 'เข้าสู่ระบบด้วยบัญชี Google', googleGo: 'กำลังเปิด Google…',
       slAlt: 'ไปที่ Student Life (ระบบกิจการนักเรียน)', noAcct: 'ยังไม่มีบัญชี?', signUp: 'สมัครใช้งาน', approveNote: 'สมัครที่ Student Life แล้วรอผู้ดูแลอนุมัติ',
-      showPw: 'แสดงรหัสผ่าน', hidePw: 'ซ่อนรหัสผ่าน', foot: '© 2569 THK-Repair · ระบบแจ้งซ่อมอาคารสถานที่ · ' + SCHOOL_TH, langLabel: 'ภาษา',
+      showPw: 'แสดงรหัสผ่าน', hidePw: 'ซ่อนรหัสผ่าน', foot: '© 2569 TK-ONE SERVICE · กลุ่มบริหารงานทั่วไป · ' + SCHOOL_TH, langLabel: 'ภาษา',
       forgotT: 'ตั้งรหัสผ่านใหม่', forgotSub: 'กรอกอีเมลที่ใช้สมัคร ระบบจะส่งลิงก์ตั้งรหัสผ่านใหม่ (ตั้งรหัสที่หน้า Student Life แล้วกลับมาเข้าที่นี่)',
       sendLink: 'ส่งลิงก์ตั้งรหัสผ่าน', back: 'กลับไปหน้าเข้าสู่ระบบ',
       sent: (m) => `ถ้า <b>${m}</b> มีบัญชีอยู่ ระบบส่งลิงก์ไปแล้ว เปิดอีเมลแล้วกดลิงก์ภายใน 1 ชั่วโมง · ถ้าไม่เจอ ให้ดูในโฟลเดอร์จดหมายขยะ`,
       errLogin: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง', errNet: 'เชื่อมต่ออินเทอร์เน็ตไม่ได้ กรุณาลองใหม่', errRate: 'มีการส่งคำขอบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่', errOther: 'ดำเนินการไม่สำเร็จ: ' },
-    en: { secure: 'Encrypted · you see only what your role allows', welcome: 'Welcome back', welcomeSub: 'Sign in to THK-Repair · ' + SCHOOL_EN,
+    en: { secure: 'Encrypted · you see only what your role allows', welcome: 'Welcome back', welcomeSub: 'Sign in to TK-ONE SERVICE · ' + SCHOOL_EN,
       email: 'Email', password: 'Password', forgot: 'Forgot password?', remember: 'Remember me for 30 days', rememberHint: 'If off, you are signed out when the browser closes (good for shared computers)',
       signIn: 'Sign in', working: 'Working…', or: 'or', google: 'Sign in with Google', googleGo: 'Opening Google…',
       slAlt: 'Go to Student Life', noAcct: 'No account yet?', signUp: 'Sign up', approveNote: 'sign up at Student Life, an administrator approves it',
-      showPw: 'Show password', hidePw: 'Hide password', foot: '© 2026 THK-Repair · ' + SCHOOL_EN, langLabel: 'Language',
+      showPw: 'Show password', hidePw: 'Hide password', foot: '© 2026 TK-ONE SERVICE · ' + SCHOOL_EN, langLabel: 'Language',
       forgotT: 'Reset your password', forgotSub: 'Enter the email you signed up with. We send a link to set a new password (set it on Student Life, then sign in here).',
       sendLink: 'Send reset link', back: 'Back to sign in',
       sent: (m) => `If <b>${m}</b> has an account, a reset link is on its way. Use it within 1 hour · look in Junk if you cannot find it.`,
@@ -934,7 +976,7 @@
   const authErr = (m = '') => (/Invalid login/i.test(m) ? t('errLogin') : /Failed to fetch|NetworkError|network/i.test(m) ? t('errNet')
     : /rate limit|too many|security purposes/i.test(m) ? t('errRate') : t('errOther') + m);
   const GOOGLE_G = '<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
-  const welcomeHtml = (title, sub) => `<div class="auth-welcome"><div class="auth-logo"><img src="img/logo.png?v=20261208e" alt=""></div><h2>${title}</h2><p class="muted">${sub}</p></div>`;
+  const welcomeHtml = (title, sub) => `<div class="auth-welcome"><div class="auth-logo"><img src="img/logo.png?v=20261208l" alt=""></div><h2>${title}</h2><p class="muted">${sub}</p></div>`;
   const fieldIc = (ic, inner, eye = false) => `<div class="input-ic">${icon(ic, 'i16')}${inner}${eye ? `<button type="button" class="eye" data-eye aria-label="${t('showPw')}">${icon('eye', 'i16')}</button>` : ''}</div>`;
   const noticeHtml = (ic, html, cls = '') => `<div class="notice ${cls}">${icon(ic, 'i16')}<span>${html}</span></div>`;
   const submitBtn = (label) => `<button class="btn primary" type="submit">${esc(label)} ${icon('arrow-right', 'i16')}</button>`;
@@ -1030,6 +1072,7 @@
       // the store list only for people with a repair role; a failure (e.g. before the inventory migration) leaves it empty
       await Promise.all([Store.load(), Store.staff() ? Store.loadItems().catch(() => { Store.items = []; }) : null]);
       $('#gate').hidden = true; document.querySelector('.shell').hidden = false;
+      if (ls.get('tk-nav-mini') === '1') document.querySelector('.shell').classList.add('nav-mini');
       $('#user-name').textContent = Store.profile.name;
       if (window.Push) Push.register();
       await checkNotices();
@@ -1042,7 +1085,21 @@
     const tab = e.target.closest('.tabs [data-href]');
     if (tab) { location.hash = tab.dataset.href; return; }
     const t = e.target.closest('[data-action]');
-    if (t && t.dataset.action === 'toggle-nav') document.querySelector('.shell').classList.toggle('nav-open');
+    // phones / tablets: slide the menu in; computers: narrow the sidebar to icons and back
+    if (t && t.dataset.action === 'toggle-nav') {
+      const sh = document.querySelector('.shell');
+      if (matchMedia('(max-width:820px)').matches || t.classList.contains('nav-scrim')) sh.classList.toggle('nav-open');
+      else { sh.classList.toggle('nav-mini'); ls.set('tk-nav-mini', sh.classList.contains('nav-mini') ? '1' : '0'); }
+    }
+    const fb = e.target.closest('[data-fold]');
+    if (fb) {
+      const f = navFold(), id = fb.dataset.fold;
+      // in the narrow sidebar a group button opens the full sidebar instead of folding
+      if (document.querySelector('.shell').classList.contains('nav-mini')) { document.querySelector('.shell').classList.remove('nav-mini'); ls.set('tk-nav-mini', '0'); if (!f.has(id)) return; }
+      f.has(id) ? f.delete(id) : f.add(id); ls.set('tk-nav-fold', [...f].join(','));
+      fb.parentElement.classList.toggle('folded', f.has(id)); fb.setAttribute('aria-expanded', String(!f.has(id)));
+      return;
+    }
     if (t && t.dataset.action === 'bell') {
       e.stopPropagation();
       const box = $('#bell-box');
