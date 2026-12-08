@@ -86,6 +86,21 @@
     completed: ['ซ่อมเสร็จแล้ว', 'b-success'], cancelled: ['ยกเลิก', 'b-neutral'],
   };
   const URG = { normal: 'ปกติ', urgent: 'เร่งด่วน', emergency: 'ฉุกเฉิน' };
+  /* the choices of the school's Google Form "แบบบันทึกแจ้งซ่อม งานอาคารสถานที่และงานสาธารณูปโภค" (owner, 8 Dec 2026) — edit here when they change */
+  const HEADS = ['งานสาธารณูปโภค (ส่วนกลาง)', 'นายปวรุตม์ จันทวงศ์ (อ.1)', 'นางสาวศิรินันท์ ทัพสมุทร (อ.2)', 'นางสาวศศิรัศม์ รักชาติ (อ.3 ช.2-3)',
+    'นางสาวกันยากร รัตนนันท์พงษ์ (อ.3 ช.4-6)', 'นายดนุพล ยิ้มมี (อ.5)', 'นางสาวธนภรณ์ แก้วเลื่อนมา (อ.6)', 'นายประวัติ นวมแสง (อ.7)',
+    'นางสาวชัญญา จารุเนตร (อ.8 ช.1-2)', 'นางสาวสิรินทรา ช่วงชู (อ.8 ช.3-4)', 'นายกำพู อักษร (อ.9)', 'นางศรัญญา โม้ทอง (อ.ชค)', 'นายภาณุวัฒน์ พรหมทัศน์ (โรงฝึกงาน)'];
+  const POSITIONS = ['นักเรียน', 'ครู', 'ครูผู้ช่วย', 'ผู้บริหาร', 'บุคลากร'];
+  const DEPTS = ['กลุ่มสาระการเรียนรู้วิทยาศาสตร์และเทคโนโลยี', 'กลุ่มสาระการเรียนรู้เทคโนโลยีคอมพิวเตอร์', 'กลุ่มสาระการเรียนรู้สังคมศึกษาฯ', 'กลุ่มสาระการเรียนรู้การงานอาชีพ',
+    'กลุ่มสาระการเรียนรู้คณิตศาสตร์', 'กลุ่มสาระการเรียนรู้ภาษาไทย', 'กลุ่มสาระการเรียนรู้สุขศึกษาฯ', 'กลุ่มสาระการเรียนรู้ศิลปะ', 'กลุ่มสาระการเรียนรู้ภาษาต่างประเทศ',
+    'กลุ่มสาระการเรียนรู้ภาษาต่างประเทศที่สอง', 'ฝ่ายบริหารงานวิชาการ', 'ฝ่ายบริหารงานบุคคลและกิจการนักเรียน', 'ฝ่ายบริหารงานงบประมาณ', 'ฝ่ายบริหารงานทั่วไป',
+    'สำนักงานอำนวยการ', 'กลุ่มงานสนับสนุน', 'งานห้องสมุด', 'งานกิจการนักเรียน', 'งานพยาบาล', 'งานประชาสัมพันธ์', 'นักเรียนอาสาตัวแทน'];
+  const BUILDINGS = ['อาคาร 1', 'อาคาร 2', 'อาคาร 3', 'อาคาร 5', 'อาคาร 6', 'อาคาร 7', 'อาคาร 8', 'อาคาร 9', 'อาคารชั่วคราว', 'โรงฝึกงาน', 'นอกอาคารเรียน'];
+  // printed on the form: the work head per type of job, and the deputy who approves (as on the school's paper form)
+  const WORK_HEAD = { AIR: 'สาธารณูปโภค (เครื่องปรับอากาศ)', ELEC: 'สาธารณูปโภค (อุปกรณ์ไฟฟ้า)', PLUMB: 'สาธารณูปโภค (ประปา)', PLACE: 'สาธารณูปโภค (อาคารสถานที่)' };
+  const DEPUTY = ['นางสาวอรอนงค์ ครองพงษ์', 'รองผู้อำนวยการ กลุ่มบริหารทั่วไป'];
+  // a <select> of a list; a saved value that is no longer in the list stays as its own option so nothing is lost
+  const opts = (list, cur) => `<option value="">— เลือก —</option>${(cur && !list.includes(cur) ? [cur, ...list] : list).map((o) => `<option value="${esc(o)}" ${o === cur ? 'selected' : ''}>${esc(o)}</option>`).join('')}`;
   const RES = { fixed: 'ซ่อมเสร็จใช้งานได้', partial: 'ซ่อมได้บางส่วน', not_fixed: 'ซ่อมไม่ได้' };
   const ACT = { draft: 'บันทึกร่าง', submit: 'ส่งคำร้อง', approve: 'อนุมัติ', reject: 'ไม่อนุมัติ', assign: 'มอบหมายช่าง', start: 'เริ่มดำเนินการ', wait: 'รอจัดซื้อ / อะไหล่', resume: 'ดำเนินการต่อ', done: 'บันทึกผลการซ่อม', cancel: 'ยกเลิก' };
   const badge = (s) => `<span class="badge ${(ST[s] || ['', 'b-neutral'])[1]}">${esc((ST[s] || [s])[0])}</span>`;
@@ -169,23 +184,33 @@
   function form(x) {
     const id = x ? x.id : crypto.randomUUID(), li = lastInfo();
     let photos = x ? [...(x.photos || [])] : [];
-    const v = (k, d = '') => esc(x ? (x[k] || '') : (li[k] || d));
+    const raw = (k, d = '') => (x ? (x[k] || '') : (li[k] || d));
+    const v = (k, d = '') => esc(raw(k, d));
+    const R = '<span class="req">*</span>';
     setPage(x ? 'แก้ไขร่างคำร้อง' : 'แจ้งซ่อม', `<form class="card" id="rq-form"><div class="card-body form-grid">
-      <div class="field full"><label>ประเภทงาน <span class="req">*</span></label><div class="chips">${Object.entries(CAT).map(([k, c]) => `<label class="chip"><input type="radio" name="category" value="${k}" ${(x ? x.category : '') === k ? 'checked' : ''} required> ${icon(c[1], 'i16')} ${c[0]}</label>`).join('')}</div></div>
-      <div class="field"><label>ชื่อ-นามสกุลผู้แจ้ง</label><input class="input" value="${esc(x ? x.requester_name : Store.profile.name)}" disabled></div>
-      <div class="field"><label>ตำแหน่ง</label><input class="input" name="position" maxlength="100" value="${v('position')}"></div>
-      <div class="field"><label>เบอร์โทรศัพท์</label><input class="input" name="phone" ${UI.numAttrs('phone')} value="${v('phone')}"></div>
-      <div class="field"><label>ฝ่ายบริหาร / กลุ่มสาระฯ / งาน</label><input class="input" name="department" maxlength="100" value="${v('department')}"></div>
-      <div class="field full"><label>รายการที่ประสงค์ดำเนินการซ่อม <span class="req">*</span></label><input class="input" name="item" maxlength="200" required value="${v('item')}" placeholder="เช่น เครื่องปรับอากาศห้อง 321 ไม่เย็น"></div>
-      <div class="field"><label>หมายเลขครุภัณฑ์ (ถ้ามี)</label><input class="input" name="asset_no" maxlength="60" value="${v('asset_no')}"></div>
-      <div class="field"><label>อาคาร</label><input class="input" name="building" maxlength="100" value="${v('building')}"></div>
-      <div class="field"><label>หมายเลขห้อง</label><input class="input" name="room" maxlength="100" value="${v('room')}"></div>
-      <div class="field"><label>บริเวณสถานที่</label><input class="input" name="place" maxlength="200" value="${v('place')}"></div>
-      <div class="field full"><label>อาการที่ต้องแก้ไข <span class="req">*</span></label><textarea class="input" name="symptom" rows="4" maxlength="2000">${v('symptom')}</textarea></div>
-      <div class="field"><label>ความเร่งด่วน</label><select class="select" name="urgency">${Object.entries(URG).map(([k, l]) => `<option value="${k}" ${(x ? x.urgency : 'normal') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-      <div class="field full"><label>รูปภาพประกอบ (ไม่เกิน 5 รูป)</label><div class="rp-photos" id="rq-ph"></div>
+      <div class="field full"><div class="notice info">${icon('info', 'i16')}<span><b>แบบบันทึกแจ้งซ่อม งานอาคารสถานที่และงานสาธารณูปโภค</b> · ช่องที่มี <span class="req">*</span> ต้องกรอกก่อนส่ง</span></div></div>
+      <div class="field full"><label>ประเภทงาน ${R}</label><div class="chips">${Object.entries(CAT).map(([k, c]) => `<label class="chip"><input type="radio" name="category" value="${k}" ${(x ? x.category : '') === k ? 'checked' : ''} required> ${icon(c[1], 'i16')} ${c[0]}</label>`).join('')}</div></div>
+      <div class="field"><label>อีเมล</label><input class="input" value="${esc(x && x.requester_id !== me() ? '' : Store.profile.email || '')}" disabled></div>
+      <div class="field"><label>ชื่อ - นามสกุล ผู้แจ้งซ่อม</label><input class="input" value="${esc(x ? x.requester_name : Store.profile.name)}" disabled></div>
+      <div class="field"><label>ชื่อ - นามสกุล หัวหน้าอาคาร / งาน ${R}</label><select class="select" name="building_head">${opts(HEADS, raw('building_head'))}</select></div>
+      <div class="field"><label>ตำแหน่ง ${R}</label><select class="select" name="position">${opts(POSITIONS, raw('position'))}</select></div>
+      <div class="field"><label>เบอร์โทรศัพท์มือถือ ${R}</label><input class="input" name="phone" ${UI.numAttrs('phone')} value="${esc(UI.numValue('phone', raw('phone')))}"><span class="help">ใช้เพื่อติดต่อนัดหมายเข้าดำเนินการเท่านั้น</span></div>
+      <div class="field"><label>ฝ่ายบริหาร / กลุ่มสาระฯ / งาน ${R}</label><select class="select" name="department">${opts(DEPTS, raw('department'))}</select></div>
+      <div class="field full"><label>รายการที่ประสงค์ให้ซ่อม ${R}</label><input class="input" name="item" maxlength="200" required value="${v('item')}" placeholder="เช่น หลอดไฟ 2 หลอด · แอร์ไม่เย็น 1 ตัว · สายฉีดชำระ 1"></div>
+      <div class="field full"><label>รูปภาพแจ้งซ่อม ${R} <span class="muted small">(อย่างน้อย 1 รูป ไม่เกิน 5 รูป)</span></label><div class="rp-photos" id="rq-ph"></div>
         <label class="btn secondary sm" style="margin-top:8px;width:max-content">${icon('camera', 'i16')}เพิ่มรูป<input type="file" accept="image/*" multiple hidden id="rq-file"></label></div>
+      <div class="field"><label>หมายเลขครุภัณฑ์ (ถ้ามี)</label><input class="input" name="asset_no" maxlength="60" value="${v('asset_no')}"></div>
+      <div class="field"><label>หมายเลขห้อง ${R}</label><input class="input" name="room" maxlength="100" value="${v('room')}" placeholder="เช่น 238 / โรงฝึกงาน 3 / ชค.03"><span class="help">นอกอาคารห้องเรียน กรอก 000</span></div>
+      <div class="field"><label>อาคาร ${R}</label><select class="select" name="building">${opts(BUILDINGS, raw('building'))}</select></div>
+      <div class="field"><label>บริเวณสถานที่</label><input class="input" name="place" maxlength="200" value="${v('place')}"><span class="help">กรอกเฉพาะในกรณีที่ไม่ได้อยู่ในห้องเรียน</span></div>
+      <div class="field full"><label>ลักษณะการชำรุด / เสียหาย ${R}</label><textarea class="input" name="symptom" rows="3" maxlength="2000" placeholder="แจ้งอาการเบื้องต้น เช่น ไฟกระพริบ, เปิดไฟหลอดไม่ติด, แอร์ไม่เย็น, น้ำหยด">${v('symptom')}</textarea></div>
+      <div class="field"><label>ความเร่งด่วน</label><select class="select" name="urgency">${Object.entries(URG).map(([k, l]) => `<option value="${k}" ${(x ? x.urgency : 'normal') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       ${signField('ผู้ขอรับบริการ')}
+      <div class="field full"><div class="notice warn" style="display:block"><b>ผู้ขอแบบแจ้งซ่อม งานอาคารสถานที่และงานสาธารณูปโภค เข้าใจดังนี้</b><br>
+        1.) การแจ้งซ่อมจะมีทีมงานสาธารณูปโภคติดต่อนัดวัน เวลาผู้แจ้งซ่อมก่อนเข้าทำงาน<br>
+        2.) ในระหว่างการซ่อม ผู้แจ้งซ่อม/ผู้ได้รับมอบหมาย ควรจะต้องอยู่ดูแลเพื่อป้องกันทรัพย์สินส่วนตัว<br>
+        หลังเจ้าหน้าที่ตรวจอนุมัติ ท่านจะได้รับการแจ้งเตือนสถานะพร้อมเลขที่การแจ้งซ่อม ดูสถานะได้ที่ "คำร้องของฉัน"
+        <label class="chip" style="margin-top:8px;width:max-content"><input type="checkbox" name="ack" value="1"> รับทราบ ${R}</label></div></div>
       <div class="field full"><div class="notice info">${icon('info', 'i16')} บันทึกร่างไว้แก้ทีหลังได้ · กด "ส่งคำร้อง" แล้วระบบออกเลขที่ และส่งให้ผู้อนุมัติ (แก้ไขไม่ได้อีก ยกเลิกได้ก่อนอนุมัติ)</div></div>
       <div class="actions full" style="justify-content:flex-end;flex-wrap:wrap"><a class="btn ghost" href="#/">ยกเลิก</a>
         <button type="button" class="btn secondary" id="rq-draft">${icon('save', 'i16')}บันทึกร่าง</button>
@@ -203,8 +228,8 @@
     });
     const payload = (submit) => {
       const d = Object.fromEntries(new FormData(f));
-      ls.set('rp-me', JSON.stringify({ position: d.position, phone: d.phone, department: d.department }));
-      return { id, submit, category: d.category, item: d.item, position: d.position, phone: UI.numValue('phone', d.phone || ''), department: d.department,
+      ls.set('rp-me', JSON.stringify({ position: d.position, phone: d.phone, department: d.department, building_head: d.building_head }));
+      return { id, submit, category: d.category, item: d.item, position: d.position, phone: UI.numValue('phone', d.phone || ''), department: d.department, building_head: d.building_head,
         asset_no: d.asset_no, building: d.building, room: d.room, place: d.place, symptom: d.symptom, urgency: d.urgency, photos };
     };
     const busy = (on) => f.querySelectorAll('button').forEach((b) => { b.disabled = on; });
@@ -215,7 +240,14 @@
     });
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
+      // the form's required answers (the database checks the same on submit)
+      const miss = [['building_head', 'หัวหน้าอาคาร / งาน'], ['position', 'ตำแหน่ง'], ['phone', 'เบอร์โทรศัพท์มือถือ'], ['department', 'ฝ่ายบริหาร / กลุ่มสาระฯ / งาน'],
+        ['room', 'หมายเลขห้อง'], ['building', 'อาคาร'], ['symptom', 'ลักษณะการชำรุด / เสียหาย']].filter(([k]) => !String(f[k].value || '').trim()).map(([, l]) => l);
+      if (!photos.length) miss.push('รูปภาพแจ้งซ่อม');
+      if (miss.length) return UI.toast('กรอกให้ครบก่อนส่ง: ' + miss.join(', '), 'error');
+      if (!f.phone.checkValidity()) { f.phone.reportValidity(); return; }
       if (pad.empty()) return UI.toast('ผู้ขอรับบริการต้องลงลายมือชื่อก่อนส่ง', 'error');
+      if (!f.ack.checked) return UI.toast('ติ๊ก "รับทราบ" ข้อตกลงก่อนส่ง', 'error');
       if (!(await UI.confirm('ส่งคำร้องให้ผู้อนุมัติ? ส่งแล้วแก้ไขไม่ได้', { title: 'ส่งคำร้องแจ้งซ่อม', ok: 'ส่งคำร้อง' }))) return;
       busy(true);
       try {
@@ -270,7 +302,7 @@
       <div class="card"><div class="card-head"><h3>${icon((CAT[x.category] || [])[1] || 'wrench')} ${esc(catText(x.category))} · ${esc(x.doc_no || 'ร่าง')}</h3>${badge(x.status)}</div><div class="card-body"><div class="rp-kv">
         ${kv('รายการ', esc(x.item))}${kv('หมายเลขครุภัณฑ์', esc(x.asset_no || ''))}${kv('สถานที่', esc([x.building && 'อาคาร ' + x.building, x.room && 'ห้อง ' + x.room, x.place].filter(Boolean).join(' · ')))}
         ${kv('อาการ', esc(x.symptom || ''))}${kv('ความเร่งด่วน', esc(URG[x.urgency] || ''))}
-        ${kv('ผู้แจ้ง', esc([x.requester_name, x.position, x.department].filter(Boolean).join(' · ')))}${kv('เบอร์โทร', x.phone ? `<a href="tel:${esc(x.phone)}">${esc(x.phone)}</a>` : '')}
+        ${kv('ผู้แจ้ง', esc([x.requester_name, x.position, x.department].filter(Boolean).join(' · ')))}${kv('หัวหน้าอาคาร / งาน', esc(x.building_head || ''))}${kv('เบอร์โทร', x.phone ? `<a href="tel:${esc(x.phone)}">${esc(x.phone)}</a>` : '')}
         ${kv('วันที่แจ้ง', x.submitted_at ? fmtDate(x.submitted_at, true) : '')}
         ${kv('ผลอนุมัติ', x.approve_at ? `${esc(x.status === 'rejected' ? 'ไม่อนุมัติ' : 'อนุมัติ')} โดย ${esc(x.approve_name)} · ${fmtDate(x.approve_at, true)}${x.approve_note ? '<br>' + esc(x.approve_note) : ''}` : '')}
         ${kv('ช่างผู้รับผิดชอบ', x.assign_name ? esc(x.assign_name) + ` <span class="muted small">(มอบหมายโดย ${esc(x.assign_by_name || '')})</span>` : '')}
@@ -366,30 +398,50 @@
   }
 
   /* A4 form drawn from the data each time (nothing stored) */
+  /* the school's paper form "ใบคำร้องขอดำเนินการซ่อมงานอาคารสถานที่ และงานสาธารณูปโภค" (owner sent a filled example, 8 Dec 2026) */
+  function formHtml(x) {
+    const at = x.submitted_at ? new Date(x.submitted_at) : null;
+    const th = (o) => (at ? at.toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', ...o }) : '');
+    const dot = (v, w = '') => `<span class="dot"${w ? ` style="min-width:${w}"` : ''}>${v ? esc(v) : '&nbsp;'}</span>`;
+    const tick = (on) => `<span class="box">${on ? '✓' : ''}</span>`;
+    const signAt = (p) => (p ? pic(p, 'alt=""') : '');
+    const dr = at ? at.toLocaleString('en-GB', { timeZone: 'Asia/Bangkok', hour12: false }).replace(',', '') : '';
+    const mats = (x.materials || []).map((m) => `${m.name} ${m.qty} ${m.unit}`).join(', ');
+    const report = [x.work_note, x.result && 'ผลการซ่อม: ' + (RES[x.result] || x.result), mats && 'วัสดุที่ใช้: ' + mats,
+      x.cost != null && 'ค่าใช้จ่าย ' + Number(x.cost).toLocaleString('th-TH') + ' บาท', x.done_at && 'เสร็จเมื่อ ' + fmtDate(x.done_at, true)].filter(Boolean).join(' · ');
+    const ok = x.approve_at && x.status !== 'rejected', no = x.status === 'rejected';
+    return `<div class="rq rq2">
+      <div class="docno">${esc(x.doc_no || 'ร่าง')}</div>
+      <div class="logo"><img src="img/logo.png?v=20261208g" alt=""></div>
+      <h2>ใบคำร้องขอดำเนินการซ่อมงานอาคารสถานที่ และงานสาธารณูปโภค<br>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</h2>
+      <p class="r">วันที่ ${dot(th({ day: 'numeric' }), '40px')} เดือน ${dot(th({ month: 'long' }), '90px')} พ.ศ. ${dot(th({ year: 'numeric' }).replace(/[^0-9]/g, ''), '50px')}</p>
+      <p>เรียน ผู้อำนวยการ โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p>
+      <p class="ind">ข้าพเจ้า ${dot(x.requester_name, '160px')} ตำแหน่ง ${dot(x.position, '70px')} เบอร์โทรศัพท์ (มือถือ) ${dot(x.phone, '110px')}
+        ฝ่ายบริหาร/กลุ่มสาระฯ/งาน ${dot(x.department, '220px')} มีความประสงค์ขอแจ้งรายการวัสดุ อุปกรณ์ ชำรุดเสียหาย เพื่อดำเนินการปรับปรุง แก้ไข ดังรายการต่อไปนี้</p>
+      <table class="rqg"><tr><th>รายการที่ประสงค์ดำเนินการซ่อม</th><th>รายละเอียด</th></tr>
+        <tr><td><p>${dot(x.item, '90%')}</p><p class="muted2">ประเภทงาน: ${esc(catText(x.category))}${x.urgency && x.urgency !== 'normal' ? ' · ' + esc(URG[x.urgency]) : ''}</p>
+          <p>รูปภาพที่แจ้งซ่อม</p><div class="photo">${(x.photos || [])[0] ? pic(x.photos[0], 'alt=""') : ''}</div></td>
+        <td><p>หมายเลขครุภัณฑ์ (ถ้ามี) ${dot(x.asset_no, '150px')}</p><p>หมายเลขห้อง ${dot(x.room, '60px')} อาคาร ${dot(x.building, '70px')}</p>
+          <p>บริเวณสถานที่ ${dot(x.place, '170px')}</p><p>อาการที่ต้องแก้ไข</p><p>${dot(x.symptom, '95%')}</p></td></tr></table>
+      <div class="two">
+        <div class="sg">ลงชื่อ <span class="sl">${signAt(x.requester_sign)}<span>${esc(x.requester_name || '')}</span></span> ผู้ขอรับบริการ
+          <div class="tiny">${dr ? 'DR : ' + esc(dr) : ''}</div></div>
+        <div class="sg">ลงชื่อ <span class="sl"></span> หัวหน้าอาคาร/งาน<div>(${dot(x.building_head, '180px')})</div></div>
+      </div>
+      <p class="sec2">รายงานผลการดำเนินการแจ้งซ่อมงานอาคารสถานที่ และงานสาธารณูปโภค</p>
+      <p>${dot(report, '100%')}</p>
+      <div class="two"><div></div>
+        <div class="sg">ลงชื่อ <span class="sl">${signAt(x.done_sign)}</span><div>(${dot(x.done_name || x.assign_name, '160px')})</div><div>หัวหน้างาน ${esc(WORK_HEAD[x.category] || 'สาธารณูปโภค')}</div></div></div>
+      <div class="two">
+        <div class="sg l">ความเห็นรองผู้อำนวยการ<div>${tick(ok)} อนุมัติดำเนินการ</div><div>${tick(no)} ไม่อนุมัติ</div>${x.approve_note ? `<div class="muted2">${esc(x.approve_note)}</div>` : ''}</div>
+        <div class="sg">ลงชื่อ <span class="sl">${signAt(x.approve_sign)}</span><div>( ${esc(x.approve_name || DEPUTY[0])} )</div><div>${esc(DEPUTY[1])}</div>${x.approve_at ? `<div class="tiny">${fmtDate(x.approve_at, true)}</div>` : ''}</div></div>
+      <div class="foot">หมายเหตุ : ๑. ในการแจ้งซ่อมจะมีทีมงานสาธารณูปโภคติดต่อนัดวัน เวลาผู้แจ้งซ่อมก่อนเข้าทำงาน<br>
+        <span style="padding-left:52px">๒. ในระหว่างการซ่อมผู้แจ้งซ่อม/หรือผู้ได้รับมอบหมาย ควรจะต้องอยู่ดูแลเพื่อป้องกันทรัพย์สินส่วนตัว</span></div>
+      ${(x.after_photos || []).length ? `<div class="after"><p>รูปหลังซ่อม</p><div class="pics">${x.after_photos.map((p) => pic(p, 'alt=""')).join('')}</div></div>` : ''}
+    </div>`;
+  }
   async function printForm(x) {
-    const s = (p, who, name, at) => `<div>${p ? pic(p, 'alt=""') : '<div style="height:44px"></div>'}<div class="ln">(${esc(name || '................................')})</div><div>${esc(who)}</div><div>${at ? fmtDate(at, true) : ''}</div></div>`;
-    const tick = (on) => (on ? '☑' : '☐');
-    const html = `<div class="rq"><div class="hd"><img src="img/logo.png?v=20261208b" alt=""><div><h2>ใบคำร้องขอดำเนินการซ่อมงานอาคารสถานที่และงานสาธารณูปโภค</h2><div style="text-align:center">โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>
-      <div class="no">เลขที่ ${esc(x.doc_no || '')} · วันที่ ${x.submitted_at ? fmtDate(x.submitted_at) : ''}</div>
-      <div class="sec">ส่วนที่ 1 ผู้ขอรับบริการ</div>
-      <table><tr><td style="width:50%">ชื่อ-นามสกุล ${esc(x.requester_name || '')}</td><td>ตำแหน่ง ${esc(x.position || '')}</td></tr>
-      <tr><td>โทรศัพท์ ${esc(x.phone || '')}</td><td>ฝ่าย / กลุ่มสาระฯ / งาน ${esc(x.department || '')}</td></tr>
-      <tr><td colspan="2">ประเภทงาน ${Object.entries(CAT).map(([k, c]) => `${tick(x.category === k)} ${c[0]}`).join('&nbsp;&nbsp; ')}</td></tr>
-      <tr><td colspan="2">รายการที่ประสงค์ดำเนินการซ่อม ${esc(x.item)}${x.asset_no ? ' · หมายเลขครุภัณฑ์ ' + esc(x.asset_no) : ''}</td></tr>
-      <tr><td colspan="2">สถานที่ อาคาร ${esc(x.building || '-')} ห้อง ${esc(x.room || '-')} บริเวณ ${esc(x.place || '-')}</td></tr>
-      <tr><td colspan="2">อาการที่ต้องแก้ไข ${esc(x.symptom || '')}<br>ความเร่งด่วน ${esc(URG[x.urgency] || '')}</td></tr></table>
-      ${(x.photos || []).length ? `<div class="pics">${x.photos.map((p) => pic(p, 'alt=""')).join('')}</div>` : ''}
-      <div class="signs">${s(x.requester_sign, 'ผู้ขอรับบริการ', x.requester_name, x.submitted_at)}</div>
-      <div class="sec">ส่วนที่ 2 ความเห็นผู้บริหาร</div>
-      <table><tr><td>${tick(x.approve_at && x.status !== 'rejected')} อนุมัติดำเนินการ &nbsp; ${tick(x.status === 'rejected')} ไม่อนุมัติ ${x.approve_note ? '· ' + esc(x.approve_note) : ''}</td></tr></table>
-      <div class="signs">${s(x.approve_sign, 'ผู้อนุมัติ', x.approve_name, x.approve_at)}</div>
-      <div class="sec">ส่วนที่ 3 รายงานผลการดำเนินงาน</div>
-      <table><tr><td colspan="4">ผู้ปฏิบัติงาน ${esc(x.assign_name || '')} · รายละเอียด ${esc(x.work_note || '')}</td></tr>
-      <tr><th>วัสดุที่ใช้</th><th style="width:15%">จำนวน</th><th style="width:15%">หน่วย</th><th style="width:20%">ราคา (บาท)</th></tr>
-      ${(x.materials || []).map((m) => `<tr><td>${esc(m.name)}</td><td>${esc(m.qty)}</td><td>${esc(m.unit)}</td><td>${Number(m.cost).toLocaleString('th-TH')}</td></tr>`).join('') || '<tr><td colspan="4">-</td></tr>'}
-      <tr><td colspan="4">ผลการซ่อม ${Object.entries(RES).map(([k, l]) => `${tick(x.result === k)} ${l}`).join('&nbsp;&nbsp; ')} · ค่าใช้จ่ายจริง ${x.cost != null ? Number(x.cost).toLocaleString('th-TH') + ' บาท' : '-'}</td></tr></table>
-      ${(x.after_photos || []).length ? `<div class="pics">${x.after_photos.map((p) => pic(p, 'alt=""')).join('')}</div>` : ''}
-      <div class="signs">${s(x.done_sign, 'ผู้ปฏิบัติงาน', x.done_name, x.done_at)}</div></div>`;
+    const html = formHtml(x);
     const sheet = $('#print-sheet');
     sheet.innerHTML = html;
     await UI.hydratePhotos(sheet);
@@ -922,6 +974,6 @@
     if (sig() !== before && !/tab=(moves|report)/.test(location.hash)) render();
   }, 60000);
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
-  window.Repair = { _test: { waitsOnMe, CAT, ST, parseInv, jobUsage, isLow } };
+  window.Repair = { _test: { waitsOnMe, CAT, ST, parseInv, jobUsage, isLow, formHtml } };
   boot();
 })();

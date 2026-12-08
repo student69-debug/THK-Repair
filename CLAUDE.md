@@ -88,7 +88,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261208f` (also in manifest.webmanifest icons and `V` in sw.js).
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261208g` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
@@ -166,6 +166,23 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
 - Checked headless with a fake database at 375 / 768 / 1280: nothing wider than the screen, bell links mapped, a `javascript:` url → `#/`, notice text escaped.
   **Not tried: a real push to a real phone / computer, the install prompt, the service worker live.** Student Life's own bell also lists repair notices; a tap there opens
   THK-Repair's home (Student Life's `#/repair…` forward drops the path).
+## Request form + printed form follow the school's own (8 Dec 2026, owner sent the Google Form "แบบบันทึกแจ้งซ่อม งานอาคารสถานที่และงานสาธารณูปโภค" as PDF + a filled paper form "ใบคำร้องขอดำเนินการซ่อมงานอาคารสถานที่ และงานสาธารณูปโภค": "ปรับหน้าแจ้งซ่อมใหม่ ให้เป็น enum list เลือกรายการ และปรับไฟล์ pdf ที่ส่งออกมา ใช้ตามแบบฟอร์มที่แนบ")
+
+- **Form (`form()` in repair.js)** = the Google Form's questions in its order: อีเมล (from the account, read only), ชื่อผู้แจ้ง (read only), **หัวหน้าอาคาร/งาน** (select `HEADS`, 13 names
+  as in the Google Form), **ตำแหน่ง** (`POSITIONS`, 5), เบอร์มือถือ (10 digits), **ฝ่ายบริหาร/กลุ่มสาระฯ/งาน** (`DEPTS`, 21), รายการที่ประสงค์ให้ซ่อม, รูปภาพแจ้งซ่อม (≥ 1, ≤ 5),
+  หมายเลขครุภัณฑ์, หมายเลขห้อง (outside = 000), **อาคาร** (`BUILDINGS`, 11), บริเวณสถานที่, ลักษณะการชำรุด, + our own ประเภทงาน (doc numbering / work head) and ความเร่งด่วน,
+  signature, and the Google Form's "เข้าใจดังนี้ … รับทราบ" tick (page only, not stored). The Google Form's day / month questions are not asked: the submit time is the date.
+  Lists are constants at the top of repair.js (`opts()` keeps an old saved value that left the list). Position / phone / department / head are remembered per device (`rp-me`).
+  Drafts save without the required answers; send checks them in the page and in the database.
+- **Migration repair_form_fields** (db/migrations/20261208170000_repair_form_fields.sql, applied; rolled-back test 6/6 PASS): column `building_head` (≤ 100);
+  repair_save stores it and on submit requires building head, position, phone, department, building, room and ≥ 1 photo (presence + length only; the lists are not checked in the DB).
+- **Print (`formHtml(x)` + css `.rq2`)** = the paper form: doc no box top right, logo, underlined title, วันที่ / เดือน / พ.ศ. of the submit (Bangkok), เรียน ผู้อำนวยการ…,
+  ข้าพเจ้า … ตำแหน่ง … เบอร์ … ฝ่าย …, two-column table (item + type + first photo | ครุภัณฑ์, ห้อง, อาคาร, บริเวณ, อาการ), ลงชื่อ ผู้ขอรับบริการ (signature + name, "DR : dd/mm/yyyy hh:mm:ss")
+  and หัวหน้าอาคาร/งาน (blank line + chosen name — the head does not sign in the system), รายงานผล (work note, result, materials, cost), หัวหน้างาน `WORK_HEAD[category]`
+  (done / assigned technician's signature + name), ความเห็นรองผู้อำนวยการ ☐ อนุมัติ / ☐ ไม่อนุมัติ + approver's signature, name (`DEPUTY[0]` when not yet approved) and
+  "รองผู้อำนวยการ กลุ่มบริหารทั่วไป", หมายเหตุ ๑–๒; after-photos on a second page. Checked: Edge print-to-PDF = 1 A4 page with sample data.
+  **(call)** WORK_HEAD texts for AIR / PLUMB / PLACE and the fixed deputy name are Claude's guesses from the one example (ELEC); the sample's work-head person
+  (named on the paper) is not printed — the technician who closed the job is. Change the constants if the owner says otherwise. Note: never name a class `.grid` inside the print (styles.css `.grid` = the card grid).
 ## State on 8 Dec 2026 and what is open
 
 - Done and live: phase 1 (commit 3ac506b) + logo (a85e829). DB installed and checked.
