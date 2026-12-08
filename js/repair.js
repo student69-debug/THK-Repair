@@ -327,7 +327,7 @@
   async function printForm(x) {
     const s = (p, who, name, at) => `<div>${p ? pic(p, 'alt=""') : '<div style="height:44px"></div>'}<div class="ln">(${esc(name || '................................')})</div><div>${esc(who)}</div><div>${at ? fmtDate(at, true) : ''}</div></div>`;
     const tick = (on) => (on ? '☑' : '☐');
-    const html = `<div class="rq"><div class="hd"><img src="img/logo.png" alt=""><div><h2>ใบคำร้องขอดำเนินการซ่อมงานอาคารสถานที่และงานสาธารณูปโภค</h2><div style="text-align:center">โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>
+    const html = `<div class="rq"><div class="hd"><img src="img/logo.png?v=20261208b" alt=""><div><h2>ใบคำร้องขอดำเนินการซ่อมงานอาคารสถานที่และงานสาธารณูปโภค</h2><div style="text-align:center">โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>
       <div class="no">เลขที่ ${esc(x.doc_no || '')} · วันที่ ${x.submitted_at ? fmtDate(x.submitted_at) : ''}</div>
       <div class="sec">ส่วนที่ 1 ผู้ขอรับบริการ</div>
       <table><tr><td style="width:50%">ชื่อ-นามสกุล ${esc(x.requester_name || '')}</td><td>ตำแหน่ง ${esc(x.position || '')}</td></tr>
@@ -407,7 +407,7 @@
     const g = $('#gate');
     g.hidden = false; document.querySelector('.shell').hidden = true;
     g.innerHTML = `<form class="card" id="si" style="max-width:420px;width:100%;margin:auto;padding:28px">
-      <div style="text-align:center"><img src="img/logo.png" alt="" width="72" height="72"><h2 style="margin:8px 0 0">THK-Repair</h2><div class="muted">ระบบแจ้งซ่อมอาคารสถานที่ · ใช้บัญชีเดียวกับ Student Life</div></div>
+      <div style="text-align:center"><img src="img/logo-full.png?v=20261208b" alt="GeneralAffairs" width="220" style="max-width:70%;height:auto"><h2 style="margin:8px 0 0">THK-Repair</h2><div class="muted">ระบบแจ้งซ่อมอาคารสถานที่ · ใช้บัญชีเดียวกับ Student Life</div></div>
       ${msg ? `<div class="notice warn" style="margin-top:12px">${esc(msg)}</div>` : ''}
       <div class="field" style="margin-top:16px"><label>อีเมล</label><input class="input" name="email" type="email" autocomplete="username" required></div>
       <div class="field"><label>รหัสผ่าน</label><input class="input" name="password" type="password" autocomplete="current-password" required></div>
