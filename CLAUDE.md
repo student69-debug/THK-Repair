@@ -309,3 +309,23 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
 - Owner (two screenshots): the request form no longer shows the read-only **อีเมล** field (name is now the first field after ประเภทงาน);
   the home board header no longer has the school emblem and school name — only "งานอาคารสถานที่และสาธารณูปโภค / Facility & Utilities", left-aligned.
   The print still has the school logo (not asked). Checked headless at 375 / 768 / 1280: no error, nothing wider than the screen.
+
+## Round 7 (9 Dec 2026, ?v=20261209c): บริการกิจกรรม → จองห้องประชุม
+
+- Owner (picture of a meeting-room dashboard): rename the module **จองห้องประชุม**; rooms = หอประชุมอินทนิลฮอล · ห้องประชุมเพชรอินทนิล (owner types "เพรช";
+  stored as เพชร) · ห้องประชุมแก้วอินทนิล · TK Dome (ห้องประชุมพลอยอินทนิล switched off, not deleted); goal = no double booking, extra services, the right
+  people told and approving by role, a clear display page; date never in the past; time = period (เช้า 08:00–12:00 / บ่าย 13:00–16:30 / ทั้งวัน 08:00–16:30 /
+  กำหนดเอง) + start / end in 30-minute steps; no budget field; services = ไมโครโฟน, เครื่องเสียง, ถ่ายภาพ, จอภาพ, จัดโต๊ะและเก้าอี้, อาหารและเครื่องดื่ม, รับรองแขก / วิทยากร.
+- **Migration svc_meeting_rooms** (db/migrations/20261209120000_svc_meeting_rooms.sql, applied): PLOY active false + new sort; svc_settings.kinds = the 7 services
+  (projector / video / stage / cleaning removed; no booking used them); check `svc_bookings_half_hour` (start / end on :00 or :30); every svc_* function's notice titles
+  "บริการกิจกรรม:" → "จองห้องประชุม:" (rewritten from pg_get_functiondef: definer, search_path '' and grants kept). Rolled-back test 5 / 5 PASS
+  (09:15 refused, 09:30 + mic saved, projector refused, PLOY refused, 4 active rooms).
+- **Lead time:** the date picker's minimum = today + the admin's "จองล่วงหน้าอย่างน้อย" (still 7 days from the owner's 8 Dec answer), so a past date can never
+  be picked; set it to 0 in ตั้งค่าห้องประชุม → เงื่อนไขการจอง to allow same-day booking. The database still checks it on submit.
+- **Site:** `#/svc` = new dashboard (`dash()` in svc.js): 4 gradient cards (bookings today, rooms free now, rooms, waiting for a decision in 14 days),
+  "ตารางการใช้ห้อง" = one day (‹ date › วันนี้), rows = active rooms, 07–18 h (widened for late events), pink = approved, amber stripes = waiting, red outline =
+  mine, blue line = now; a tap on a free part opens the form with room / date / time (rounded to 30 min; past times refused); "การจองที่กำลังจะถึง" (next 8 in 14 days).
+  Data = 1–2 calls of svc_calendar (title / time / room only; an event links to its page only for its requester, approvers, or people who already read it).
+  My requests moved to `#/svc/mine`. Form: room required (no "other place" any more), period chips + two 30-minute selects, no budget (sent empty).
+  Sidebar group "จองห้องประชุม": ภาพรวมห้องประชุม / จองห้องประชุม / คำขอของฉัน / รอฉันดำเนินการ / ปฏิทินรายสัปดาห์ / ตั้งค่าห้องประชุม.
+  Checked headless (fake database) at 375 / 768 / 1280: no error, nothing wider than the screen (the timeline scrolls inside its card on phones, room names stay).

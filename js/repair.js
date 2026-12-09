@@ -148,9 +148,9 @@
     $('#nav').innerHTML = a('', 'layout-dashboard', 'หน้าแรก')
       + grp('repair', 'wrench', 'แจ้งซ่อมอาคารสถานที่', a('new', 'square-pen', 'แจ้งซ่อม') + a('mine', 'list', 'คำร้องของฉัน')
         + (Store.staff() ? `${Store.has('approver') ? a('approve', 'stamp', 'รออนุมัติ') : ''}${Store.has('technician') ? a('work', 'hammer', 'งานของช่าง') : ''}${a('all', 'folder-open', 'ทุกรายการ')}` : ''))
-      + grp('svc', 'calendar-check', 'บริการกิจกรรม', a('svc/new', 'calendar-plus', 'ขอใช้บริการ') + a('svc', 'list-checks', 'คำขอของฉัน')
+      + grp('svc', 'calendar-check', 'จองห้องประชุม', a('svc', 'layout-dashboard', 'ภาพรวมห้องประชุม') + a('svc/new', 'calendar-plus', 'จองห้องประชุม') + a('svc/mine', 'list-checks', 'คำขอของฉัน')
         + (window.Svc && Svc.loaded && Svc.waiting().length ? a('svc/inbox', 'inbox', `รอฉันดำเนินการ (${Svc.waiting().length})`) : a('svc/inbox', 'inbox', 'รอฉันดำเนินการ'))
-        + a('svc/cal', 'calendar-days', 'ปฏิทินห้อง') + (Store.isAdmin() ? a('svc/admin', 'settings-2', 'ตั้งค่าบริการกิจกรรม') : ''))
+        + a('svc/cal', 'calendar-days', 'ปฏิทินรายสัปดาห์') + (Store.isAdmin() ? a('svc/admin', 'settings-2', 'ตั้งค่าห้องประชุม') : ''))
       + grp('store', 'package', 'คลังพัสดุ', Store.staff() ? a('inv', 'boxes', 'รายการพัสดุ') : '')
       + grp('sys', 'settings', 'ระบบ', Store.isAdmin() ? a('roles', 'users', 'ผู้ใช้และสิทธิ์') : '');
   }
@@ -916,7 +916,7 @@
     const items = Store.list.filter(waitsOnMe), btn = $('.bell-btn'), box = $('#bell-box');
     const low = Store.keeper() ? Store.items.filter(isLow) : [];
     const seen = seenAt(), unread = Store.notices.filter((x) => x.at > seen);
-    // บริการกิจกรรม: requests waiting on my unit's opinion or my approval (loaded with the module)
+    // จองห้องประชุม: requests waiting on my unit's opinion or my approval (loaded with the module)
     const svcWait = window.Svc && Svc.loaded ? Svc.waiting() : [];
     const n = items.length + (low.length ? 1 : 0) + unread.length + svcWait.length;
     btn.querySelector('.bell-n').textContent = n ? String(n) : '';
@@ -950,7 +950,7 @@
     if (['mine', 'approve', 'work', 'all'].includes(path)) return listPage(path, q);
     if (path === 'roles') return rolesPage();
     if (path === 'inv') return invPage(q);
-    // บริการกิจกรรม (js/svc.js)
+    // จองห้องประชุม (js/svc.js)
     if ((path === 'svc' || path.startsWith('svc/')) && window.Svc) return Svc.route(path.slice(4), q);
     return home();
   }
@@ -1135,7 +1135,7 @@
     if (sig() !== before && !/tab=(moves|report)/.test(location.hash)) render();
   }, 60000);
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
-  // shared with js/svc.js (บริการกิจกรรม)
+  // shared with js/svc.js (จองห้องประชุม)
   window.TK = { Store, setPage, me, DEPTS, render };
   window.Repair = { _test: { waitsOnMe, CAT, ST, parseInv, jobUsage, isLow, formHtml, pdfName, HEAD_BUILDING } };
   boot();

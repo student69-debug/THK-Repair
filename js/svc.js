@@ -1,4 +1,4 @@
-/* บริการกิจกรรม (event / service booking), phase A — owner approved 8–9 Dec 2026. Design: docs/specs/2026-12-08-tk-one-service-booking-design.html.
+/* จองห้องประชุม (meeting-room booking; was "บริการกิจกรรม"), phase A — owner approved 8–9 Dec 2026. Design: docs/specs/2026-12-08-tk-one-service-booking-design.html.
    The page only reads (RLS) and calls svc_* functions; every check, status and decision is computed in the database. */
 (function () {
   const T = () => window.TK;
@@ -64,13 +64,14 @@
   /* ---- pages ---- */
   S.route = async (sub, q) => {
     const setPage = T().setPage;
-    setPage('บริการกิจกรรม', '<div class="card"><div class="card-body muted">กำลังโหลด…</div></div>');
-    try { await ready(); } catch (e) { return setPage('บริการกิจกรรม', `<div class="notice warn">${esc('โหลดข้อมูลไม่สำเร็จ: ' + (e.message || e))}</div>`); }
-    if (sub === 'new') return form(null);
+    setPage('จองห้องประชุม', '<div class="card"><div class="card-body muted">กำลังโหลด…</div></div>');
+    try { await ready(); } catch (e) { return setPage('จองห้องประชุม', `<div class="notice warn">${esc('โหลดข้อมูลไม่สำเร็จ: ' + (e.message || e))}</div>`); }
+    if (sub === 'new') return form(null, q);
+    if (sub === '') return dash(q);
     if (sub.startsWith('edit/')) { const b = S.list.find((x) => x.id === sub.slice(5) && x.requester_id === me()); return b ? form(b) : detail(sub.slice(5)); }
     if (sub.startsWith('r/')) return detail(sub.slice(2));
     if (sub === 'cal') return calendar(q);
-    if (sub === 'admin') return isAdmin() ? admin(q) : listPage('');
+    if (sub === 'admin') return isAdmin() ? admin(q) : listPage('mine');
     return listPage(sub);
   };
 
@@ -83,42 +84,116 @@
     const wait = S.waiting();
     const open = (b) => !['done', 'rejected', 'cancelled'].includes(b.status);
     const card = (label, n, href, tone, ic) => `<a class="stat card" href="#/svc${href}"><div class="stat-ic ${tone}">${icon(ic)}</div><div><div class="stat-label">${esc(label)}</div><div class="stat-val">${n}</div></div></a>`;
-    const cards = [card('คำขอของฉันที่ยังไม่ปิด', mine.filter(open).length, '', 'tone-navy', 'list')];
+    const cards = [card('คำขอของฉันที่ยังไม่ปิด', mine.filter(open).length, '/mine', 'tone-navy', 'list')];
     if (wait.length || myUnits().length || approver()) cards.push(card('รอฉันดำเนินการ', wait.length, '/inbox', 'tone-amber', 'inbox'));
     if (approver()) cards.push(card('พร้อมเสนออนุมัติ', S.list.filter((b) => b.status === 'ready_for_approval').length, '/all', 'tone-blue', 'stamp'));
     let title = 'คำขอของฉัน', list = mine;
     if (sub === 'inbox') { title = 'รอฉันดำเนินการ (ให้ความเห็น / อนุมัติ)'; list = wait; }
     if (sub === 'all') { title = 'คำขอที่ฉันเห็นทั้งหมด'; list = S.list.filter((b) => b.status !== 'draft' || b.requester_id === me()); }
-    T().setPage('บริการกิจกรรม', `<div class="page-head acts-only"><div class="actions"><a class="btn primary" href="#/svc/new">${icon('plus')}ขอใช้บริการ</a>
-        <a class="btn blue" href="#/svc/cal">${icon('calendar-days')}ปฏิทินห้อง</a>${isAdmin() ? `<a class="btn amber" href="#/svc/admin">${icon('settings')}ตั้งค่า</a>` : ''}</div></div>
-      <div class="notice info">${icon('info', 'i16')}<span>จองได้ล่วงหน้า ${esc(S.rules.min_days_ahead)}–${esc(S.rules.max_days_ahead)} วัน · ครูและบุคลากรเท่านั้น · ระบบตรวจห้องซ้อน อุปกรณ์ บุคลากร และเวลาจัด/เก็บ ก่อนเสนออนุมัติ</span></div>
+    T().setPage('จองห้องประชุม', `<div class="page-head acts-only"><div class="actions"><a class="btn primary" href="#/svc/new">${icon('plus')}จองห้องประชุม</a>
+        <a class="btn blue" href="#/svc">${icon('layout-dashboard')}ภาพรวมห้อง</a><a class="btn green" href="#/svc/cal">${icon('calendar-days')}ปฏิทินรายสัปดาห์</a>${isAdmin() ? `<a class="btn amber" href="#/svc/admin">${icon('settings')}ตั้งค่า</a>` : ''}</div></div>
+      <div class="notice info">${icon('info', 'i16')}<span>จองได้ล่วงหน้า ${esc(S.rules.min_days_ahead)}–${esc(S.rules.max_days_ahead)} วัน · ครูและบุคลากรเท่านั้น · ห้องเดียวกันจองซ้อนเวลาไม่ได้ · ระบบตรวจห้อง อุปกรณ์ และบุคลากรก่อนเสนออนุมัติ</span></div>
       <div class="cards-row">${cards.join('')}</div>
-      <div class="tabs">${[['', 'คำขอของฉัน'], ['inbox', 'รอฉันดำเนินการ'], ['all', 'ทั้งหมดที่ฉันเห็น']].map(([k, l]) => `<button type="button" class="tab ${sub === k ? 'active' : ''}" data-href="#/svc${k ? '/' + k : ''}">${esc(l)}</button>`).join('')}</div>
-      <div class="card"><div class="card-head"><h3>${esc(title)}</h3></div><div class="card-body">${table(list, sub === 'inbox' ? 'ไม่มีงานที่รอคุณ' : 'ยังไม่มีคำขอ · กด "ขอใช้บริการ" เพื่อเริ่ม')}</div></div>`);
+      <div class="tabs">${[['mine', 'คำขอของฉัน'], ['inbox', 'รอฉันดำเนินการ'], ['all', 'ทั้งหมดที่ฉันเห็น']].map(([k, l]) => `<button type="button" class="tab ${sub === k ? 'active' : ''}" data-href="#/svc/${k}">${esc(l)}</button>`).join('')}</div>
+      <div class="card"><div class="card-head"><h3>${esc(title)}</h3></div><div class="card-body">${table(list, sub === 'inbox' ? 'ไม่มีงานที่รอคุณ' : 'ยังไม่มีคำขอ · กด "จองห้องประชุม" เพื่อเริ่ม')}</div></div>`);
+  }
+
+  /* ---- dashboard: today's numbers, room timeline of one day, upcoming bookings (owner's picture, 9 Dec 2026) ---- */
+  const OK_ST = ['approved', 'in_preparation', 'ready'];
+  async function dash(q) {
+    const now = new Date(), td = today();
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(q.get('d') || '') ? q.get('d') : td;
+    const [a, bq] = await Promise.all([sb().rpc('svc_calendar', { p_from: td, p_to: addDays(td, 14) }), day === td ? null : sb().rpc('svc_calendar', { p_from: day, p_to: day })]);
+    const err = (a.error || (bq && bq.error) || {}).message;
+    const near = a.data || [];
+    const d0 = new Date(day + 'T00:00:00+07:00'), d1 = new Date(d0.getTime() + 864e5);
+    const onDay = (e, s, z) => new Date(e.span_from) < z && new Date(e.span_to) > s;
+    const dayEv = (bq ? bq.data || [] : near).filter((e) => e.room_id && onDay(e, d0, d1));
+    const t0 = new Date(td + 'T00:00:00+07:00'), t1 = new Date(t0.getTime() + 864e5);
+    const rooms = S.rooms.filter((r) => r.active);
+    const busyNow = new Set(near.filter((e) => e.room_id && new Date(e.span_from) <= now && new Date(e.span_to) > now).map((e) => e.room_id));
+    const todayN = near.filter((e) => onDay(e, t0, t1)).length;
+    const waitN = near.filter((e) => !OK_ST.includes(e.status)).length;
+    const thLong = (ymd) => new Date(ymd + 'T12:00:00+07:00').toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: 'numeric' });
+    const st = (cls, ic, label, n, sub, href) => `<a class="svc-st ${cls}" href="${href}"><span class="svc-st-ic">${icon(ic)}</span><span><b>${esc(label)}</b><strong>${n}</strong><small>${esc(sub)}</small></span></a>`;
+    // hours shown: 07–18, widened to fit any event of the day
+    let h0 = 7, h1 = 18;
+    dayEv.forEach((e) => { const a1 = (new Date(e.span_from) - d0) / 36e5, z1 = (new Date(e.span_to) - d0) / 36e5; h0 = Math.max(0, Math.min(h0, Math.floor(a1))); h1 = Math.min(24, Math.max(h1, Math.ceil(z1))); });
+    const pct = (dt) => Math.max(0, Math.min(100, (((dt - d0) / 36e5 - h0) / (h1 - h0)) * 100));
+    const canOpen = (e) => e.mine || approver() || S.list.some((b) => b.id === e.id);
+    const evHtml = (e) => { const cls = `${OK_ST.includes(e.status) ? 'ok' : 'wait'}${e.mine ? ' mine' : ''}`, s = new Date(e.starts_at), z = new Date(e.ends_at);
+      const style = `left:${pct(s)}%;width:${Math.max(1.5, pct(z) - pct(s))}%`, lbl = `${bkkTime(e.starts_at)}–${bkkTime(e.ends_at)} ${e.title}`;
+      return canOpen(e) ? `<a class="svc-tl-ev ${cls}" style="${style}" href="#/svc/r/${esc(e.id)}" title="${esc(lbl)}">${esc(e.title)}</a>` : `<span class="svc-tl-ev ${cls}" style="${style}" title="${esc(lbl)}">${esc(e.title)}</span>`; };
+    const hours = []; for (let h = h0; h <= h1; h++) hours.push(h);
+    const nowLine = day === td && now >= d0 && now < d1 && pct(now) > 0 && pct(now) < 100 ? `<i class="svc-tl-now" style="left:${pct(now)}%"></i>` : '';
+    const grid = `--hrs:${h1 - h0}`;
+    const timeline = `<div class="svc-tl-wrap"><div class="svc-tl" style="${grid}">
+        <div class="svc-tl-row svc-tl-hd"><div class="svc-tl-room"></div><div class="svc-tl-track">${hours.map((h) => `<span style="left:${((h - h0) / (h1 - h0)) * 100}%">${String(h).padStart(2, '0')}:00</span>`).join('')}</div></div>
+        ${rooms.map((r) => `<div class="svc-tl-row"><div class="svc-tl-room"><b>${esc(r.name)}</b><small>${r.capacity ? esc(r.capacity) + ' ที่นั่ง' : 'ยังไม่กำหนดความจุ'}</small></div>
+          <div class="svc-tl-track free" data-room="${esc(r.id)}" title="กดช่องว่างเพื่อจองเวลานี้">${dayEv.filter((e) => e.room_id === r.id).map(evHtml).join('')}${nowLine}</div></div>`).join('') || `<p class="muted">ยังไม่มีห้องที่เปิดให้จอง</p>`}
+      </div></div>
+      <div class="svc-legend"><span><i class="lg free"></i>ว่าง (กดช่องว่างเพื่อจอง)</span><span><i class="lg ok"></i>อนุมัติแล้ว</span><span><i class="lg wait"></i>รอพิจารณา</span><span><i class="lg mine"></i>การจองของฉัน</span>${day === td ? '<span><i class="lg now"></i>เวลาปัจจุบัน</span>' : ''}</div>`;
+    const up = near.filter((e) => new Date(e.ends_at) > now).slice(0, 8);
+    const upHtml = up.length ? up.map((e) => `<${canOpen(e) ? `a href="#/svc/r/${esc(e.id)}"` : 'div'} class="svc-up">
+        <div class="svc-up-t"><b>${esc(bkkTime(e.starts_at))}</b><small>${esc(bkkTime(e.ends_at))}</small><small>${esc(thDate(e.starts_at))}</small></div>
+        <div class="svc-up-x"><b>${esc(e.title)}</b><small>${esc(e.room_name || 'สถานที่อื่น')}</small></div>${badge(ST, e.status)}</${canOpen(e) ? 'a' : 'div'}>`).join('') : UI.empty('ยังไม่มีการจองใน 14 วันข้างหน้า', 'calendar');
+    T().setPage('จองห้องประชุม', `<div class="svc-dh"><div><h2>ภาพรวมห้องประชุม</h2><p class="muted">การใช้ห้องประชุมวันนี้ (${esc(thLong(td))})</p></div>
+        <div class="actions"><a class="btn secondary" href="#/svc/mine">${icon('list-checks', 'i16')}คำขอของฉัน</a><a class="btn accent" href="#/svc/new">${icon('plus')}จองห้องประชุม</a></div></div>
+      ${err ? `<div class="notice warn">${esc(err)}</div>` : ''}
+      <div class="svc-sts">${st('blue', 'calendar-days', 'การจองวันนี้', todayN, 'รายการทั้งหมดวันนี้', '#/svc')}${st('green', 'door-open', 'ห้องว่างตอนนี้', rooms.filter((r) => !busyNow.has(r.id)).length, `จากทั้งหมด ${rooms.length} ห้อง`, '#/svc')}
+        ${st('purple', 'building-2', 'ห้องทั้งหมด', rooms.length, 'ห้องที่เปิดให้จอง', '#/svc/cal')}${st('orange', 'user-check', 'รอพิจารณา', waitN, 'ใน 14 วันข้างหน้า', approver() ? '#/svc/all' : '#/svc/inbox')}</div>
+      <div class="svc-dgrid"><div class="card"><div class="card-head"><h3>ตารางการใช้ห้อง</h3><a class="small" href="#/svc/cal">ปฏิทินรายสัปดาห์ →</a></div><div class="card-body">
+          <div class="svc-daynav"><a class="btn secondary sm" href="#/svc?d=${addDays(day, -1)}" aria-label="วันก่อน">${icon('chevron-left', 'i16')}</a>
+            <input class="input" type="date" id="svc-day" value="${esc(day)}" aria-label="เลือกวันที่"><a class="btn secondary sm" href="#/svc?d=${addDays(day, 1)}" aria-label="วันถัดไป">${icon('chevron-right', 'i16')}</a>
+            ${day !== td ? `<a class="btn ghost sm" href="#/svc">วันนี้</a>` : ''}<b class="svc-dayname">${esc(thLong(day))}${day === td ? ' (วันนี้)' : ''}</b></div>
+          ${timeline}</div></div>
+        <div class="card"><div class="card-head"><h3>การจองที่กำลังจะถึง</h3></div><div class="card-body svc-ups">${upHtml}</div></div></div>`);
+    const di = document.querySelector('#svc-day'); if (di) di.addEventListener('change', () => { if (di.value) location.hash = '#/svc?d=' + di.value; });
+    document.querySelectorAll('.svc-tl-track.free').forEach((tr) => tr.addEventListener('click', (e) => {
+      if (e.target.closest('.svc-tl-ev')) return;
+      const rc = tr.getBoundingClientRect(), h = h0 + ((e.clientX - rc.left) / rc.width) * (h1 - h0);
+      const hh = Math.floor(h), mm = h - hh >= 0.5 ? 30 : 0, t = `${String(hh).padStart(2, '0')}:${mm ? '30' : '00'}`;
+      if (day < td || (day === td && new Date(`${day}T${t}:00+07:00`) < now)) return UI.toast('เลือกเวลาที่ผ่านมาแล้วไม่ได้', 'error');
+      location.hash = `#/svc/new?room=${encodeURIComponent(tr.dataset.room)}&date=${day}&t=${t}`;
+    }));
   }
 
   /* ---- request form ---- */
-  function form(b) {
+  // times: 30-minute steps; periods fill the two selects (owner, 9 Dec 2026)
+  const SLOTS = []; for (let h = 6; h <= 21; h++) for (const m of [0, 30]) if (h < 21 || m === 0) SLOTS.push(`${String(h).padStart(2, '0')}:${m ? '30' : '00'}`);
+  const PERIODS = { am: ['ช่วงเช้า', '08:00', '12:00'], pm: ['ช่วงบ่าย', '13:00', '16:30'], day: ['ทั้งวัน', '08:00', '16:30'], custom: ['กำหนดเวลาเอง'] };
+  const today = () => bkkDate(new Date().toISOString());
+  const addDays = (ymd, n) => { const d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const half = (t) => (/^\d{2}:\d{2}$/.test(t || '') ? `${t.slice(0, 2)}:${Number(t.slice(3)) >= 30 ? '30' : '00'}` : '');
+  const plus = (t, min) => { const i = SLOTS.indexOf(t); return i < 0 ? '' : SLOTS[Math.min(SLOTS.length - 1, i + min / 30)]; };
+  function form(b, q) {
+    q = q || new URLSearchParams();
     const id = b ? b.id : crypto.randomUUID();
     const svc = b ? S.services.filter((s) => s.booking_id === b.id) : [];
     const sv = (k) => svc.find((s) => s.kind === k);
     const v = (k) => esc(b ? b[k] ?? '' : '');
-    const date0 = b && b.starts_at ? bkkDate(b.starts_at) : '', t0 = b && b.starts_at ? bkkTime(b.starts_at) : '', t1 = b && b.ends_at ? bkkTime(b.ends_at) : '';
+    const qDate = /^\d{4}-\d{2}-\d{2}$/.test(q.get('date') || '') ? q.get('date') : '', qT = half(q.get('t'));
+    const date0 = b && b.starts_at ? bkkDate(b.starts_at) : qDate;
+    let t0 = b && b.starts_at ? half(bkkTime(b.starts_at)) : qT, t1 = b && b.ends_at ? half(bkkTime(b.ends_at)) : (qT ? plus(qT, 60) : '');
+    if (!t0) { t0 = PERIODS.am[1]; t1 = PERIODS.am[2]; }
+    const per = Object.keys(PERIODS).find((k) => PERIODS[k][1] === t0 && PERIODS[k][2] === t1) || 'custom';
+    const roomSel = b ? b.room_id : q.get('room') || '';
+    const minD = addDays(today(), Math.max(0, Number(S.rules.min_days_ahead) || 0)), maxD = addDays(today(), Number(S.rules.max_days_ahead) || 30);
+    const sel = (name, cur) => `<select class="select" name="${name}" aria-label="${name === 't0' ? 'เวลาเริ่ม' : 'เวลาสิ้นสุด'}">${SLOTS.map((s) => `<option ${s === cur ? 'selected' : ''}>${s}</option>`).join('')}</select>`;
     const R = '<span class="req">*</span>';
     const depts = T().DEPTS;
-    T().setPage(b ? 'แก้ไขคำขอ ' + (b.doc_no || '') : 'ขอใช้บริการกิจกรรม', `<form class="card" id="sf"><div class="card-body form-grid">
+    T().setPage(b ? 'แก้ไขคำขอ ' + (b.doc_no || '') : 'จองห้องประชุม', `<form class="card" id="sf"><div class="card-body form-grid">
       ${b && b.message ? `<div class="field full"><div class="notice warn">${icon('message-square', 'i16')}<span><b>ข้อความจากผู้อนุมัติ:</b> ${esc(b.message)}</span></div></div>` : ''}
       ${b && ['pending_review', 'ready_for_approval', 'approved'].includes(b.status) ? `<div class="field full"><div class="notice warn">${icon('triangle-alert', 'i16')}<span>คำขอนี้ส่งแล้ว ถ้าแก้ วัน เวลา ห้อง จำนวนคน หรือบริการ ความเห็นเดิมจะหมดอายุและต้องตรวจใหม่${b.status === 'approved' ? ' (การอนุมัติเดิมถูกยกเลิก)' : ''}</span></div></div>` : ''}
       <div class="field full"><label>ชื่อกิจกรรม ${R}</label><input class="input" name="title" maxlength="200" required value="${v('title')}"></div>
       <div class="field"><label>กลุ่มงาน / ฝ่าย</label><select class="select" name="unit_name"><option value="">— เลือก —</option>${depts.map((d) => `<option ${b && b.unit_name === d ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></div>
       <div class="field"><label>เบอร์โทรติดต่อ</label><input class="input" name="phone" ${UI.numAttrs('phone')} value="${v('phone')}"></div>
-      <div class="field"><label>วันที่ ${R} <span class="muted small">(จองได้ ${esc(S.rules.min_days_ahead)}–${esc(S.rules.max_days_ahead)} วันล่วงหน้า)</span></label><input class="input" type="date" name="date" value="${esc(date0)}"></div>
-      <div class="field"><label>เวลาเริ่ม – สิ้นสุด ${R}</label><div style="display:flex;gap:8px"><input class="input" type="time" name="t0" value="${esc(t0)}"><input class="input" type="time" name="t1" value="${esc(t1)}"></div></div>
-      <div class="field"><label>สถานที่ ${R}</label><select class="select" name="room_id"><option value="">— สถานที่อื่น (กรอกเอง) —</option>
-        ${S.rooms.filter((r) => r.active || (b && b.room_id === r.id)).map((r) => `<option value="${esc(r.id)}" ${b && b.room_id === r.id ? 'selected' : ''}>${esc(r.name)}${r.capacity ? ` (${esc(r.capacity)} คน)` : ''}</option>`).join('')}</select></div>
-      <div class="field" id="sf-place"><label>สถานที่อื่น</label><input class="input" name="place_text" maxlength="200" value="${v('place_text')}" placeholder="เช่น สนามฟุตบอล"></div>
+      <div class="field"><label>ห้องประชุม ${R}</label><select class="select" name="room_id"><option value="">— เลือกห้อง —</option>
+        ${S.rooms.filter((r) => r.active || (b && b.room_id === r.id)).map((r) => `<option value="${esc(r.id)}" ${roomSel === r.id ? 'selected' : ''}>${esc(r.name)}${r.capacity ? ` (${esc(r.capacity)} คน)` : ''}</option>`).join('')}</select></div>
+      <div class="field"><label>วันที่ ${R} <span class="muted small">(จองได้ ${esc(S.rules.min_days_ahead)}–${esc(S.rules.max_days_ahead)} วันล่วงหน้า)</span></label><input class="input" type="date" name="date" min="${esc(minD)}" max="${esc(maxD)}" value="${esc(date0)}"></div>
+      <div class="field full"><label>ช่วงเวลา ${R}</label><div class="chips">${Object.entries(PERIODS).map(([k, p]) => `<label class="chip"><input type="radio" name="period" value="${k}" ${per === k ? 'checked' : ''}> ${esc(p[0])}${p[1] ? ` <span class="muted small">${p[1]}–${p[2]}</span>` : ''}</label>`).join('')}</div></div>
+      <div class="field"><label>เวลาเริ่ม – สิ้นสุด ${R} <span class="muted small">(ทีละ 30 นาที)</span></label><div class="svc-times">${sel('t0', t0)}<span>ถึง</span>${sel('t1', t1)}</div></div>
       <div class="field"><label>จำนวนผู้เข้าร่วม ${R}</label><input class="input" type="number" name="attendees" min="1" max="5000" value="${v('attendees')}"></div>
-      <div class="field"><label>งบประมาณโดยประมาณ (บาท)</label><input class="input" name="est_budget" inputmode="decimal" pattern="[0-9]{1,8}(\\.[0-9]{1,2})?" value="${v('est_budget')}"></div>
       <div class="field full"><label>บริการเสริม</label><div class="svc-kinds">${Object.entries(S.kinds).map(([k, d]) => { const x = sv(k); return `<div class="svc-kind ${x ? 'on' : ''}">
           <label class="chip"><input type="checkbox" data-kind="${esc(k)}" ${x ? 'checked' : ''}> ${esc(d.label)}</label>
           <div class="svc-kd"><input class="input" type="number" min="1" max="1000" data-qty="${esc(k)}" value="${esc(x ? x.qty : 1)}" aria-label="จำนวน ${esc(d.label)}" title="จำนวน">
@@ -133,29 +208,35 @@
     const f = document.querySelector('#sf');
     const hint = () => {
       const room = S.rooms.find((r) => r.id === f.room_id.value), n = Number(f.attendees.value) || 0, msgs = [];
-      document.querySelector('#sf-place').hidden = !!f.room_id.value;
       if (f.date.value) {
-        const t = new Date(); t.setHours(0, 0, 0, 0); const [y, m, d] = f.date.value.split('-').map(Number); const days = Math.round((new Date(y, m - 1, d) - t) / 864e5);
-        const okd = days >= (S.rules.min_days_ahead || 7) && days <= (S.rules.max_days_ahead || 30);
-        msgs.push(`<span class="badge ${okd ? 'b-success' : 'b-danger'}">${okd ? 'วันพร้อม' : 'วันไม่อยู่ในช่วงที่จองได้'}</span> จองล่วงหน้า ${days} วัน`);
+        const days = Math.round((new Date(f.date.value + 'T00:00:00Z') - new Date(today() + 'T00:00:00Z')) / 864e5);
+        const okd = f.date.value >= minD && f.date.value <= maxD;
+        msgs.push(`<span class="badge ${okd ? 'b-success' : 'b-danger'}">${okd ? 'วันพร้อม' : days < 0 ? 'วันที่ผ่านมาแล้ว' : 'วันไม่อยู่ในช่วงที่จองได้'}</span> ${days < 0 ? 'เลือกวันนี้หรือหลังจากนี้' : `จองล่วงหน้า ${days} วัน`}`);
       }
+      if (f.t1.value <= f.t0.value) msgs.push('<span class="badge b-danger">เวลาไม่ถูกต้อง</span> เวลาสิ้นสุดต้องหลังเวลาเริ่ม');
       if (room && room.capacity && n) msgs.push(`<span class="badge ${n <= room.capacity ? 'b-success' : 'b-danger'}">${n <= room.capacity ? 'ความจุพอ' : 'เกินความจุ'}</span> ${esc(room.name)} ${esc(room.capacity)} คน`);
       if (room && !room.capacity) msgs.push('<span class="badge b-warning">รอตรวจ</span> ห้องนี้ยังไม่ได้กำหนดความจุ');
       document.querySelector('#sf-hint').innerHTML = msgs.length ? msgs.join('<br>') + '<div class="muted small">ระบบตรวจห้องซ้อน อุปกรณ์ และบุคลากรอีกครั้งหลังส่ง</div>' : 'กรอกวันที่ สถานที่ และจำนวนคน ระบบจะบอกความพร้อมเบื้องต้น';
     };
     f.addEventListener('input', hint); hint();
+    f.querySelectorAll('[name=period]').forEach((r) => r.addEventListener('change', () => { const p = PERIODS[r.value]; if (p && p[1]) { f.t0.value = p[1]; f.t1.value = p[2]; hint(); } }));
+    const syncPer = () => { const k = Object.keys(PERIODS).find((x) => PERIODS[x][1] === f.t0.value && PERIODS[x][2] === f.t1.value) || 'custom'; f.querySelector(`[name=period][value=${k}]`).checked = true; };
+    f.t0.addEventListener('change', () => { if (f.t1.value <= f.t0.value) f.t1.value = plus(f.t0.value, 60); syncPer(); hint(); });
+    f.t1.addEventListener('change', syncPer);
     f.querySelectorAll('[data-kind]').forEach((c) => c.addEventListener('change', () => c.closest('.svc-kind').classList.toggle('on', c.checked)));
     const payload = (submit) => {
       const d = Object.fromEntries(new FormData(f));
       const iso = (t) => (d.date && t ? `${d.date}T${t}:00+07:00` : '');
       const services = [...f.querySelectorAll('[data-kind]:checked')].map((c) => { const k = c.dataset.kind; return { kind: k, qty: f.querySelector(`[data-qty="${k}"]`).value || '1', detail: f.querySelector(`[data-det="${k}"]`).value }; });
-      return { id, submit, title: d.title, unit_name: d.unit_name, phone: UI.numValue('phone', d.phone || ''), room_id: d.room_id, place_text: d.room_id ? '' : d.place_text,
-        starts_at: iso(d.t0), ends_at: iso(d.t1), attendees: d.attendees, est_budget: d.est_budget, detail: d.detail, note: d.note, services };
+      return { id, submit, title: d.title, unit_name: d.unit_name, phone: UI.numValue('phone', d.phone || ''), room_id: d.room_id, place_text: '',
+        starts_at: iso(d.t0), ends_at: iso(d.t1), attendees: d.attendees, est_budget: '', detail: d.detail, note: d.note, services };
     };
     const busy = (on) => f.querySelectorAll('button').forEach((x) => { x.disabled = on; });
     const save = async (submit) => {
       if (!f.title.value.trim()) return UI.toast('กรอกชื่อกิจกรรม', 'error');
-      if (submit && (!f.date.value || !f.t0.value || !f.t1.value || !f.attendees.value || (!f.room_id.value && !f.place_text.value.trim()))) return UI.toast('กรอกวันที่ เวลา สถานที่ และจำนวนผู้เข้าร่วมก่อนส่ง', 'error');
+      if (submit && (!f.date.value || !f.attendees.value || !f.room_id.value)) return UI.toast('เลือกห้อง วันที่ และกรอกจำนวนผู้เข้าร่วมก่อนส่ง', 'error');
+      if (f.date.value && f.date.value < today()) return UI.toast('เลือกวันที่ย้อนหลังไม่ได้', 'error');
+      if (f.t1.value <= f.t0.value) return UI.toast('เวลาสิ้นสุดต้องหลังเวลาเริ่ม', 'error');
       busy(true);
       try { const r = await rpc('svc_save', { p: payload(submit) }); UI.toast(submit ? `ส่งคำขอแล้ว เลขที่ ${r.doc_no}` : 'บันทึกแล้ว', 'success'); location.hash = '#/svc/r/' + id; }
       catch (e) { UI.toast(e.message, 'error'); } finally { busy(false); }
@@ -210,7 +291,6 @@
         ${kv('สถานที่', esc(roomName(b)))}${kv('ผู้เข้าร่วม', esc(b.attendees ? b.attendees + ' คน' : ''))}
         ${kv('ผู้จอง', esc([b.requester_name, b.unit_name].filter(Boolean).join(' · ')))}${kv('โทร', b.phone ? `<a href="tel:${esc(b.phone)}">${esc(b.phone)}</a>` : '')}
         ${kv('บริการเสริม', svc.map((s) => esc(`${(S.kinds[s.kind] || {}).label || s.kind} × ${s.qty}${s.detail ? ' · ' + s.detail : ''}`)).join('<br>'))}
-        ${kv('งบประมาณโดยประมาณ', b.est_budget != null ? esc(Number(b.est_budget).toLocaleString('th-TH')) + ' บาท' : '')}
         ${kv('รายละเอียด', esc(b.detail || ''))}${kv('หมายเหตุ', esc(b.note || ''))}
         ${kv('ผลการพิจารณา', b.decided_at ? `${esc(b.status === 'rejected' ? 'ไม่อนุมัติ' : 'อนุมัติ')} โดย ${esc(b.decided_name)} · ${fmt(b.decided_at)}${b.override ? ' <span class="badge b-warning">ข้อยกเว้น</span>' : ''}${b.decision_note ? '<br>' + esc(b.decision_note) : ''}` : '')}
         ${kv('ยกเลิก', esc(b.status === 'cancelled' ? b.cancel_note || 'ผู้จองยกเลิก' : ''))}
@@ -288,7 +368,7 @@
     const cell = (room, d) => ev.filter((e) => e.room_id === room.id && bkkDate(e.starts_at) === ymd(d)).map((e) => `<a class="svc-ev ${e.status === 'approved' ? 'ok' : 'wait'}${e.mine ? ' mine' : ''}" href="${e.mine || approver() ? '#/svc/r/' + esc(e.id) : '#/svc/cal'}" title="${esc(e.title)}">${esc(bkkTime(e.starts_at))} ${esc(e.title)}</a>`).join('');
     const other = ev.filter((e) => !e.room_id);
     T().setPage('ปฏิทินห้อง', `<div class="page-head acts-only"><div class="actions"><a class="btn secondary" href="#/svc/cal?w=${shift(-7)}">${icon('chevron-left', 'i16')}สัปดาห์ก่อน</a>
-        <a class="btn secondary" href="#/svc/cal">สัปดาห์นี้</a><a class="btn secondary" href="#/svc/cal?w=${shift(7)}">สัปดาห์ถัดไป${icon('chevron-right', 'i16')}</a><a class="btn primary" href="#/svc/new">${icon('plus')}ขอใช้บริการ</a></div></div>
+        <a class="btn secondary" href="#/svc/cal">สัปดาห์นี้</a><a class="btn secondary" href="#/svc/cal?w=${shift(7)}">สัปดาห์ถัดไป${icon('chevron-right', 'i16')}</a><a class="btn primary" href="#/svc/new">${icon('plus')}จองห้องประชุม</a></div></div>
       ${error ? `<div class="notice warn">${esc(error.message)}</div>` : ''}
       <div class="card"><div class="card-head"><h3>${esc(days[0].toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }))} – ${esc(days[6].toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' }))}</h3></div><div class="card-body">
         <div class="tbl-wrap"><table class="tbl svc-cal" data-no-page><thead><tr><th>สถานที่</th>${days.map((d) => `<th>${esc(d.toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric' }))}</th>`).join('')}</tr></thead>
@@ -320,7 +400,7 @@
       const label = (r) => (r.role === 'approver' ? 'ผู้อนุมัติ' : r.role === 'override' ? 'อนุมัติข้อยกเว้น' : `${S.units[r.unit] || r.unit} (${r.role === 'lead' ? 'หัวหน้า' : 'เจ้าหน้าที่'})`);
       html = `<div class="card"><div class="card-head"><h3>ผู้รับผิดชอบแต่ละฝ่าย และผู้อนุมัติ</h3></div><div class="card-body">
         <div class="field" style="max-width:420px"><label>ค้นหาบุคลากร</label><input class="input" id="sp-q" placeholder="ชื่อหรืออีเมล"></div>
-        <div class="tbl-wrap"><table class="tbl" id="sp-t"><thead><tr><th>ชื่อ</th><th>สิทธิ์บริการกิจกรรม</th><th></th></tr></thead><tbody>
+        <div class="tbl-wrap"><table class="tbl" id="sp-t"><thead><tr><th>ชื่อ</th><th>สิทธิ์จองห้องประชุม</th><th></th></tr></thead><tbody>
         ${(people || []).map((p) => `<tr data-n="${esc(((p.name || '') + ' ' + (p.email || '')).toLowerCase())}"><td>${esc(p.name || p.email)}<div class="muted small">${esc(p.email || '')}</div></td>
           <td>${(by.get(p.id) || []).map((r) => `<span class="badge b-info">${esc(label(r))}</span>`).join(' ') || '<span class="muted">-</span>'}</td>
           <td><button class="btn secondary sm" data-pp="${esc(p.id)}">${icon('pencil', 'i16')}ตั้งสิทธิ์</button></td></tr>`).join('')}</tbody></table></div></div></div>`;
@@ -332,7 +412,7 @@
         <div class="field"><label>งานเล็ก (ห้องอย่างเดียว ไม่มีบริการเสริม) ไม่เกิน (คน)</label><input class="input" type="number" min="1" max="5000" name="small_max_people" value="${esc(S.rules.small_max_people)}"><span class="help">งานเล็กให้หัวหน้างานห้องประชุมอนุมัติได้</span></div>
         <div class="actions full" style="justify-content:flex-end"><button class="btn primary" type="submit">${icon('save', 'i16')}บันทึก</button></div></div></form>`;
     }
-    T().setPage('ตั้งค่าบริการกิจกรรม', `<div class="page-head acts-only"><div class="actions"><a class="btn secondary" href="#/svc">${icon('arrow-left', 'i16')}กลับ</a></div></div>${tabs}${html}`);
+    T().setPage('ตั้งค่าห้องประชุม', `<div class="page-head acts-only"><div class="actions"><a class="btn secondary" href="#/svc">${icon('arrow-left', 'i16')}กลับ</a></div></div>${tabs}${html}`);
     document.querySelectorAll('[data-room]').forEach((x) => x.addEventListener('click', () => roomDialog(S.rooms.find((r) => r.id === x.dataset.room))));
     document.querySelectorAll('[data-eq]').forEach((x) => x.addEventListener('click', () => eqDialog(S.equipment.find((e) => e.id === x.dataset.eq))));
     document.querySelectorAll('[data-pp]').forEach((x) => x.addEventListener('click', () => roleDialog(x.dataset.pp)));
@@ -371,7 +451,7 @@
   function roleDialog(uid) {
     const p = S._people.people.find((x) => x.id === uid), cur = S._people.by.get(uid) || [];
     const hasR = (unit, role) => cur.some((r) => r.unit === unit && r.role === role);
-    UI.dialog({ title: 'สิทธิ์บริการกิจกรรม · ' + (p.name || p.email), submitLabel: 'บันทึกสิทธิ์', size: 'lg',
+    UI.dialog({ title: 'สิทธิ์จองห้องประชุม · ' + (p.name || p.email), submitLabel: 'บันทึกสิทธิ์', size: 'lg',
       body: `<div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>ฝ่าย</th><th>เจ้าหน้าที่</th><th>หัวหน้า</th></tr></thead><tbody>
         ${Object.entries(S.units).map(([u, l]) => `<tr><td>${esc(l)}</td><td><input type="checkbox" name="s_${esc(u)}" ${hasR(u, 'staff') ? 'checked' : ''} aria-label="เจ้าหน้าที่ ${esc(l)}"></td><td><input type="checkbox" name="l_${esc(u)}" ${hasR(u, 'lead') ? 'checked' : ''} aria-label="หัวหน้า ${esc(l)}"></td></tr>`).join('')}</tbody></table></div>
         <label class="chip" style="margin-top:10px"><input type="checkbox" name="approver" ${hasR('*', 'approver') ? 'checked' : ''}> ผู้อนุมัติ</label>
