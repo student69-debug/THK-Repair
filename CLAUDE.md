@@ -88,7 +88,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261209a` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261209b` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
@@ -303,3 +303,9 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
   (needed for the Google sign-in button here); send the paper form + approval order.
 - Not built (phase 1 non-goals / later): inventory (stock-out from repairs), procurement documents, e-mail, PDF archive of the finished form to Drive,
   QR verification on the print, a second signature (หัวหน้าอาคาร / งาน), the requester's check of the finished work, monthly report, a help-bot answer bank for this site.
+
+## Round 6 (9 Dec 2026, ?v=20261209b, commit 76b1c85)
+
+- Owner (two screenshots): the request form no longer shows the read-only **อีเมล** field (name is now the first field after ประเภทงาน);
+  the home board header no longer has the school emblem and school name — only "งานอาคารสถานที่และสาธารณูปโภค / Facility & Utilities", left-aligned.
+  The print still has the school logo (not asked). Checked headless at 375 / 768 / 1280: no error, nothing wider than the screen.
