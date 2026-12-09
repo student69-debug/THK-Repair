@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ออกแบบ ขอใช้รถ และงานรักษาความปลอดภัย</title>
+<meta name="claude:search" content="Design proposal for two new school services in TK-ONE SERVICE: a vehicle request system and a security work module. It lists the steps, roles, data, safety rules, screens and the questions the owner must answer before anything is built. Laid out like an engineering datasheet with flow diagrams and tables.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: formal design review, calm and exact.
+   IDEA: an engineering datasheet: title strip, numbered panels, one flow picture per service.
+   PICTURE: two step-flow strips (vehicle, security) drawn as HTML lanes at the top of each part.
+   COLOUR and TYPE: school navy #111770, red accent #c70e14, white, pale zones; Kanit titles, Sarabun body.
+   LAYOUT: strip, summary, part 1 vehicle, part 2 security, shared rules, questions, decision. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0e1c);--ink:light-dark(#141833,#e8eaf6);--mut:light-dark(#555b78,#a7adc9);--navy:light-dark(#111770,#9fa8ff);
+  --zone:light-dark(#eef1ff,#151a36);--line:light-dark(#d9ddf0,#2a3058);--red:light-dark(#c70e14,#ff6b70);--ok:light-dark(#0f7a3d,#5fd393)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Sarabun,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Kanit,sans-serif;line-height:1.15;text-wrap:balance;margin:0 0 10px}
+h1{font-size:clamp(28px,4vw,42px)}h2{font-size:26px;color:var(--navy)}h3{font-size:18px}
+.strip{background:#111770;color:#fff;padding:clamp(24px,4vw,44px) max(5vw,16px)}
+.strip p{margin:6px 0 0;opacity:.9;max-width:70ch}
+.band{padding:clamp(22px,3.5vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+.scroll{display:flex;gap:8px;overflow-x:auto;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg)}
+.scroll a{flex:none;color:var(--navy);text-decoration:none;padding:6px 12px;border:1px solid var(--line);border-radius:99px;font-size:14px}
+@media(min-width:900px){.scroll{position:sticky;top:0;z-index:2}}
+.note{background:var(--zone);border-left:4px solid var(--red);padding:12px 16px;border-radius:8px;margin:12px 0}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:14px 0 20px}
+.flow div{flex:1 1 140px;background:var(--zone);border:1px solid var(--line);border-radius:12px;padding:10px 12px;position:relative}
+.flow b{display:block;font-family:Kanit,sans-serif;color:var(--navy)}.flow small{color:var(--mut);display:block;line-height:1.4}
+.flow i{font-style:normal;font-size:12px;color:var(--red);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+.panel{border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.panel ul{margin:6px 0 0;padding-left:20px}.panel li{margin:3px 0}
+table{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0 16px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{background:var(--zone);font-family:Kanit,sans-serif;font-weight:500}
+code{font-size:13px;background:var(--zone);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.q{counter-reset:q}.q li{margin:8px 0}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--zone);color:var(--navy);border:1px solid var(--line)}
+.decide{background:var(--zone);border-radius:14px;padding:18px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<header class="strip"><h1>ขอใช้รถ และงานรักษาความปลอดภัย</h1>
+<p>ข้อเสนอการออกแบบ 2 บริการใหม่ของ TK-ONE SERVICE · กลุ่มบริหารงานทั่วไป · ฉบับที่ 1 วันที่ 9 ธ.ค. 2569 · <b>ยังไม่สร้างอะไรในระบบ รอการอนุมัติ</b></p></header>
+<nav class="scroll"><a href="#sum">สรุป</a><a href="#car">1 ขอใช้รถ</a><a href="#sec">2 งานรักษาความปลอดภัย</a><a href="#shared">กติกาที่ใช้ร่วมกัน</a><a href="#ask">คำถามก่อนสร้าง</a><a href="#ok">การอนุมัติ</a></nav>
+
+<section class="band" id="sum"><h2>สรุป</h2>
+<p>ทั้ง 2 บริการจะอยู่ในเว็บ TK-ONE SERVICE เดิม ใช้บัญชีครูและบุคลากรชุดเดียวกับ Student Life ไม่มีระบบเข้าสู่ระบบใหม่ แต่ละบริการมีกลุ่มเมนูของตัวเองใน sidebar มีการ์ดในหน้าแรก (ตอนนี้ขึ้น "เร็ว ๆ นี้") และงานที่รอแต่ละคนเข้ากระดิ่งกับมือถือเหมือนงานแจ้งซ่อมและจองห้องประชุม</p>
+<div class="grid">
+<div class="panel"><h3>1 ขอใช้รถ</h3><p>ครูกรอกคำขอใช้รถไปราชการ → งานยานพาหนะจัดรถกับพนักงานขับรถ (ระบบไม่ให้รถคันเดียวหรือคนขับคนเดียวซ้อนเวลา) → ผู้อนุมัติอนุมัติ → พนักงานขับรถบันทึกเลขไมล์ไป–กลับ → พิมพ์ใบขออนุญาตใช้รถได้</p></div>
+<div class="panel"><h3>2 งานรักษาความปลอดภัย</h3><p>ตารางเวรยาม / ครูเวร, บันทึกเวรประจำวัน, แจ้งเหตุการณ์ (เหตุผิดปกติ ความเสียหาย อุบัติเหตุ) พร้อมรูป และส่งต่อเข้างานแจ้งซ่อมเมื่อของเสียหาย ส่วนที่ทำก่อนขึ้นกับคำตอบในหัวข้อ "คำถามก่อนสร้าง"</p></div>
+</div>
+<p class="note">สร้างทีละบริการ และสร้างทีละระยะเหมือนจองห้องประชุม: ระยะ A = ใช้งานได้ครบขั้นตอนหลัก · ระยะ B = รายงาน / พิมพ์ / ส่วนเสริม ทุกระยะทดสอบในฐานข้อมูลแบบย้อนกลับ และตรวจหน้าจอที่ 375, 768 และ 1280 px ก่อนขึ้นเว็บ</p>
+</section>
+
+<section class="band" id="car"><h2>1 ขอใช้รถ</h2>
+<div class="flow">
+<div><b>1 ยื่นคำขอ</b><small>ครู / บุคลากร กรอกวันเวลาไป–กลับ ปลายทาง จำนวนคน</small></div>
+<div><b>2 จัดรถ</b><small>งานยานพาหนะเลือกรถ + พนักงานขับรถ</small><i>ระบบตรวจรถ/คนขับซ้อนเวลา</i></div>
+<div><b>3 อนุมัติ</b><small>ผู้อนุมัติ (เช่น รองฯ กลุ่มบริหารทั่วไป)</small></div>
+<div><b>4 ออกเดินทาง</b><small>คนขับบันทึกเลขไมล์ออก</small></div>
+<div><b>5 กลับถึง</b><small>เลขไมล์กลับ น้ำมัน ค่าทางด่วน หมายเหตุ</small></div>
+</div>
+<div class="grid">
+<div class="panel"><h3>บทบาท</h3><ul>
+<li><b>ผู้ขอ</b>: ครูและบุคลากรทุกคน เห็นคำขอของตัวเอง</li>
+<li><b>งานยานพาหนะ</b>: จัดรถ คนขับ ดูทุกคำขอ ตั้งค่ารถ</li>
+<li><b>พนักงานขับรถ</b>: เห็นงานที่ได้รับ บันทึกเลขไมล์ (ไม่ต้องเป็นครู แต่ต้องมีบัญชี)</li>
+<li><b>ผู้อนุมัติ</b>: อนุมัติ / ไม่อนุมัติ / ส่งกลับแก้ไข</li>
+<li><b>ผู้ดูแล TK-ONE</b>: ทำได้ทุกบทบาท</li></ul></div>
+<div class="panel"><h3>ป้องกันการจองซ้อน</h3><ul>
+<li>รถ 1 คันใช้ได้ 1 คำขอในช่วงเวลาเดียวกัน (ฐานข้อมูลปฏิเสธเอง แม้กดพร้อมกัน)</li>
+<li>พนักงานขับรถ 1 คนต่อ 1 ช่วงเวลา</li>
+<li>จำนวนผู้โดยสารต้องไม่เกินที่นั่งของรถ</li>
+<li>รถที่ปิดซ่อมบำรุง (เช่น ส่งเข้าอู่) จัดให้ใครไม่ได้</li>
+<li>เผื่อเวลาก่อนออก / หลังกลับตามที่ตั้ง (เช่น 30 นาที)</li></ul></div>
+<div class="panel"><h3>แจ้งเตือน (กระดิ่ง + มือถือ)</h3><ul>
+<li>ยื่นคำขอ → งานยานพาหนะ</li><li>จัดรถแล้ว → ผู้อนุมัติ + ผู้ขอ</li>
+<li>อนุมัติ → ผู้ขอ + คนขับ (วันเวลา ปลายทาง รถ จุดรับ)</li>
+<li>ไม่อนุมัติ / ส่งกลับ / ยกเลิก → ผู้ที่เกี่ยวข้อง</li><li>เช้าวันเดินทาง → คนขับ (เตือนงานวันนี้)</li></ul></div>
+</div>
+<h3>ข้อมูลที่เก็บ (ตารางใหม่)</h3>
+<table class="stack"><thead><tr><th>ตาราง</th><th>เก็บอะไร</th></tr></thead><tbody>
+<tr><td><code>veh_vehicles</code></td><td>รถของโรงเรียน: ประเภท (รถตู้ / รถบัส / กระบะ / เก๋ง) ทะเบียน ยี่ห้อ ที่นั่ง คนขับประจำ สถานะใช้งาน / ซ่อมบำรุง</td></tr>
+<tr><td><code>veh_requests</code></td><td>เลขที่คำขอ (<code>CAR-2569-0001</code>) ผู้ขอ ฝ่าย เบอร์ วัตถุประสงค์ ปลายทาง จังหวัด วันเวลาไป–กลับ จุดรับ จำนวนคน รายชื่อผู้ร่วมเดินทาง สถานะ</td></tr>
+<tr><td><code>veh_trips</code></td><td>รถ + คนขับที่จัดให้ ช่วงเวลาที่จองรถไว้ (กันซ้อน) เลขไมล์ออก / กลับ น้ำมัน ค่าทางด่วน หมายเหตุ</td></tr>
+<tr><td><code>veh_roles</code></td><td>ใครเป็นงานยานพาหนะ / พนักงานขับรถ / ผู้อนุมัติ</td></tr>
+<tr><td><code>veh_audit</code></td><td>ประวัติทุกขั้น (ใคร ทำอะไร เมื่อไร เหตุผล) ลบไม่ได้</td></tr>
+</tbody></table>
+<h3>หน้าจอ</h3>
+<table class="stack"><thead><tr><th>หน้า</th><th>แสดงอะไร</th></tr></thead><tbody>
+<tr><td>ภาพรวมรถ</td><td>การ์ด (เดินทางวันนี้ / รถว่างตอนนี้ / รอจัดรถ / รออนุมัติ) + ตารางรถรายวันแบบเดียวกับตารางห้องประชุม (แถว = รถ, แถบ = การเดินทาง) + การเดินทางที่กำลังจะถึง</td></tr>
+<tr><td>ขอใช้รถ</td><td>ฟอร์ม: วันไป–กลับ เวลา (ทีละ 30 นาที) ปลายทาง วัตถุประสงค์ จำนวนคน รายชื่อ จุดรับ ประเภทรถที่ต้องการ</td></tr>
+<tr><td>จัดรถ (งานยานพาหนะ)</td><td>รายการรอจัด เลือกรถ / คนขับ ระบบบอกคันที่ว่างพร้อมที่นั่งพอ</td></tr>
+<tr><td>งานของฉัน (คนขับ)</td><td>การเดินทางที่ได้รับ ปุ่มบันทึกเลขไมล์ออก / กลับ ใช้บนมือถือ</td></tr>
+<tr><td>รายละเอียด + พิมพ์</td><td>ทุกขั้น ประวัติ และใบขออนุญาตใช้รถตามแบบฟอร์มของโรงเรียน (A4)</td></tr>
+<tr><td>ตั้งค่า</td><td>รถ ผู้รับผิดชอบ เวลาเผื่อ ระยะจองล่วงหน้า</td></tr>
+</tbody></table>
+</section>
+
+<section class="band" id="sec"><h2>2 งานรักษาความปลอดภัย</h2>
+<p>"งานรักษาความปลอดภัย" มีได้หลายแบบ ผมเสนอ 3 ส่วนที่โรงเรียนส่วนใหญ่ใช้ ขอให้เลือกว่าต้องการส่วนไหน และส่วนไหนทำก่อน</p>
+<div class="grid">
+<div class="panel"><span class="tag">ส่วน ก</span><h3>ตารางเวรและบันทึกเวรประจำวัน</h3><ul>
+<li>ตารางเวรรายเดือน: ครูเวรกลางวัน / เวรวันหยุด / เวรกลางคืน และ รปภ.</li>
+<li>สลับเวรได้ (ขอแลก → อีกฝ่ายยืนยัน → หัวหน้างานรับทราบ)</li>
+<li>เตือนเวรล่วงหน้า 1 วันและเช้าวันเวร</li>
+<li>บันทึกเวร: เวลามา–กลับ เหตุการณ์ระหว่างเวร รูปประกอบ ส่งต่อเวรถัดไป</li></ul></div>
+<div class="panel"><span class="tag">ส่วน ข</span><h3>แจ้งเหตุการณ์ / เหตุผิดปกติ</h3><ul>
+<li>ใครก็แจ้งได้: บุกรุก ทรัพย์สินเสียหาย / สูญหาย อุบัติเหตุ ไฟ / น้ำ สัตว์ อื่น ๆ</li>
+<li>ระดับความรุนแรง สถานที่ (อาคาร / ห้อง) รูป</li>
+<li>หัวหน้างานความปลอดภัยรับเรื่อง → ดำเนินการ → ปิดเรื่อง</li>
+<li>ของเสียหาย: ปุ่ม "ส่งต่องานแจ้งซ่อม" สร้างคำร้องแจ้งซ่อมพร้อมข้อมูล</li>
+<li>เหตุด่วน: แจ้งเตือนหัวหน้างานและผู้บริหารทันที</li></ul></div>
+<div class="panel"><span class="tag">ส่วน ค</span><h3>ตรวจตราตามจุด</h3><ul>
+<li>ติดป้าย QR ตามจุดตรวจ (ประตู อาคาร ห้องเก็บของ)</li>
+<li>รปภ. / ครูเวรสแกนเมื่อเดินผ่าน ระบบบันทึกเวลา</li>
+<li>หน้ารายงานว่ารอบไหนครบ จุดไหนยังไม่ได้ตรวจ</li>
+<li>ต้องใช้มือถือที่มีกล้องและอินเทอร์เน็ต</li></ul></div>
+</div>
+<p class="note">เกี่ยวกับ Student Life: บัญชีบทบาท "รักษาความปลอดภัย" ที่มีอยู่ตอนนี้เป็นบัญชีของจอทีวีป้อมยาม ไม่ใช่บัญชีของคน ถ้า รปภ. ต้องใช้ส่วน ก หรือ ค แต่ละคนต้องมีบัญชีของตัวเอง (สมัครที่ Student Life แล้วผู้ดูแลอนุมัติ) ระบบนี้จะไม่แตะเรื่องนักเรียนและไม่ดึงข้อมูลนักเรียนมาใช้</p>
+<h3>ข้อมูลที่เก็บ (ถ้าเลือกครบ 3 ส่วน)</h3>
+<table class="stack"><thead><tr><th>ตาราง</th><th>เก็บอะไร</th></tr></thead><tbody>
+<tr><td><code>sec_shifts</code>, <code>sec_swaps</code></td><td>เวร: วัน ประเภทเวร ผู้อยู่เวร การขอแลกและการยืนยัน</td></tr>
+<tr><td><code>sec_logs</code></td><td>บันทึกเวร: เวลามา–กลับ เหตุการณ์ รูป ผู้รับเวรต่อ</td></tr>
+<tr><td><code>sec_incidents</code></td><td>เหตุการณ์: เลขที่ (<code>SEC-2569-0001</code>) ประเภท ระดับ สถานที่ รูป ผู้แจ้ง สถานะ การดำเนินการ คำร้องแจ้งซ่อมที่ส่งต่อ</td></tr>
+<tr><td><code>sec_points</code>, <code>sec_scans</code></td><td>จุดตรวจ (รหัส QR) และเวลาที่สแกน</td></tr>
+<tr><td><code>sec_roles</code></td><td>หัวหน้างานความปลอดภัย / เจ้าหน้าที่ รปภ. / ผู้บริหารที่รับแจ้งเหตุด่วน</td></tr>
+</tbody></table>
+</section>
+
+<section class="band" id="shared"><h2>กติกาที่ใช้ร่วมกันทั้ง 2 บริการ</h2>
+<div class="grid">
+<div class="panel"><h3>ความปลอดภัยของข้อมูล</h3><ul>
+<li>ทุกตารางเปิด RLS ผู้ใช้ทั่วไปอ่านได้อย่างเดียว เขียนผ่านฟังก์ชันที่ตรวจสิทธิ์ในฐานข้อมูลเท่านั้น</li>
+<li>ไม่ไว้ใจค่าที่หน้าเว็บส่งมา: สถานะ เลขที่ การซ้อนเวลา ฐานข้อมูลคิดเอง</li>
+<li>ผู้บริหาร (บทบาทดูอย่างเดียวใน Student Life) ดูได้แต่แก้ไม่ได้</li>
+<li>คนที่ไม่ได้เข้าระบบเรียกอะไรไม่ได้เลย</li></ul></div>
+<div class="panel"><h3>รูปและเอกสาร</h3><ul>
+<li>รูปเก็บในที่เก็บไฟล์ส่วนตัวของระบบ ไม่ฝังในตาราง</li>
+<li>สำเนาเข้า Google Drive โฟลเดอร์ "เก็บรูปภาพในระบบ" เป็น <code>ขอใช้รถ/…</code> และ <code>งานรักษาความปลอดภัย/…</code></li>
+<li>ใบพิมพ์ทำจากข้อมูลทุกครั้ง ไม่เก็บไฟล์ PDF</li></ul></div>
+<div class="panel"><h3>หน้าจอ</h3><ul>
+<li>ใช้หน้าตาเดียวกับแจ้งซ่อมและจองห้องประชุม</li>
+<li>ใช้บนมือถือได้ครบ (คนขับ รปภ. ใช้มือถือเป็นหลัก) ปุ่มหลักสูง 44 px</li>
+<li>การ์ดในหน้าแรกเปลี่ยนจาก "เร็ว ๆ นี้" เป็นตัวเลขจริง และงานที่รอเข้ารายการ "รอคุณดำเนินการ"</li></ul></div>
+</div>
+</section>
+
+<section class="band" id="ask"><h2>คำถามก่อนสร้าง</h2>
+<h3>ขอใช้รถ</h3>
+<ol class="q">
+<li>รถของโรงเรียนมีกี่คัน ประเภทอะไร ทะเบียน และกี่ที่นั่ง (หรือให้ผู้ดูแลกรอกเองในหน้าตั้งค่า)</li>
+<li>ใครเป็นงานยานพาหนะ (คนจัดรถ) และพนักงานขับรถมีกี่คน มีบัญชีในระบบหรือยัง</li>
+<li>ลำดับการอนุมัติ: จัดรถก่อนแล้วผู้อนุมัติอนุมัติ ตามที่เสนอ ใช่ไหม ผู้อนุมัติคือใคร (รองฯ กลุ่มบริหารทั่วไป?) ไปต่างจังหวัด / ค้างคืนต้องให้ผู้อำนวยการอนุมัติเพิ่มไหม</li>
+<li>ต้องจองล่วงหน้ากี่วัน และจองได้ไกลสุดกี่วัน</li>
+<li>มีแบบฟอร์มขออนุญาตใช้รถของโรงเรียน (กระดาษ / PDF) ไหม ขอให้ส่งมา จะทำใบพิมพ์ให้ตรง</li>
+<li>ต้องเก็บค่าน้ำมัน / ค่าทางด่วน / เบี้ยเลี้ยงคนขับไหม หรือแค่เลขไมล์</li>
+<li>ขอใช้รถส่วนตัวไปราชการ (ไม่ใช้รถโรงเรียน) ต้องอยู่ในระบบนี้ด้วยไหม</li>
+</ol>
+<h3>งานรักษาความปลอดภัย</h3>
+<ol class="q">
+<li>ต้องการส่วนไหน: ก ตารางเวร + บันทึกเวร · ข แจ้งเหตุการณ์ · ค ตรวจตราตามจุด QR (เลือกได้หลายส่วน และบอกลำดับ)</li>
+<li>เวรมีกี่ประเภท (กลางวัน / วันหยุด / กลางคืน / รปภ.) ใครจัดตารางเวร</li>
+<li>รปภ. เป็นบุคลากรของโรงเรียนหรือบริษัทภายนอก แต่ละคนจะมีบัญชีของตัวเองได้ไหม</li>
+<li>ใครคือหัวหน้างานความปลอดภัย และเหตุด่วนต้องแจ้งใครบ้าง</li>
+<li>มีแบบบันทึกเวร / แบบรายงานเหตุการณ์เดิมของโรงเรียนไหม ขอให้ส่งมา</li>
+</ol>
+</section>
+
+<section class="band" id="ok"><h2>การอนุมัติ</h2>
+<div class="decide"><p><b>ขอให้ตอบ 3 เรื่อง</b></p><ol>
+<li>อนุมัติแนวทาง <b>ขอใช้รถ</b> ตามเอกสารนี้ไหม (แก้ส่วนไหนบอกได้)</li>
+<li>งานรักษาความปลอดภัยเลือกส่วน <b>ก / ข / ค</b> ส่วนไหน</li>
+<li>ทำบริการไหนก่อน (ผมเสนอ <b>ขอใช้รถก่อน</b> เพราะขั้นตอนชัดและคล้ายจองห้องประชุมที่ทำแล้ว)</li></ol>
+<p>คำถามในหัวข้อก่อนหน้าที่ยังไม่ได้ตอบ ผมจะใช้ค่าเริ่มต้นที่ผู้ดูแลแก้ทีหลังได้ในหน้าตั้งค่า และเขียนบอกไว้ทุกข้อ เมื่อได้รับอนุมัติแล้วจึงเริ่มสร้างฐานข้อมูลและหน้าเว็บ</p></div>
+</section>
+</body>
+</html>

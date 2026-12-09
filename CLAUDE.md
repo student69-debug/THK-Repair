@@ -354,3 +354,13 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
   งานความปลอดภัย greyed "เร็ว ๆ นี้" (placeholders for the next modules); "ห้องประชุมวันนี้" (svc_calendar of today, re-read at most once a minute) and
   "คำร้องแจ้งซ่อมล่าสุดของฉัน" (5). A new module = one more `tile(...)` and its waiting items in `waits`. Checked headless at 375 / 768 / 1280.
 - The owner's message ended with "มีอีกงานที่กำลังจะทำเพิ่มคือ" (cut off) — ask what the next service is.
+
+## Next: ขอใช้รถ + งานรักษาความปลอดภัย — DESIGN ONLY, waiting for approval (9 Dec 2026)
+
+- Owner: "กำลังจะทำงานขอใช้รถ และงานรักษาความปลอดภัย ***เริ่มทำได้แต่ให้อนุมัติการสร้างก่อน***" → **nothing built, database untouched** (checked: no vehicle /
+  security tables exist; Student Life's role `security` = the gate-TV account, not people).
+- Design page: docs/specs/2026-12-09-vehicle-security-design.html (also private claude.ai page https://claude.ai/artifact/K3mg1U1pXKP83CdDMyiZbf).
+  Vehicle: request → vehicle unit assigns vehicle + driver (exclusion constraints per vehicle and per driver, seats, maintenance, buffer) → approver → driver
+  records mileage out / back; tables veh_vehicles / veh_requests / veh_trips / veh_roles / veh_audit; day timeline like the rooms; print the school's form.
+  Security: parts ก duty roster + duty log, ข incident reports (+ send to repair), ค QR checkpoint patrol; tables sec_*. Shared rules: RLS, RPC-only writes,
+  Drive copies, mobile-first, home tiles. Questions for the owner listed at the end; proposed order: vehicles first.
