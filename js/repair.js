@@ -180,7 +180,7 @@
   const bOrder = (b) => { const i = BUILDINGS.indexOf(b); return i < 0 ? 99 : i; };
   function dashHtml() {
     const D = Store.dash;
-    const head = `<div class="dsh-head"><img src="img/school-logo.png?v=20261208i" alt=""><div class="dsh-sch"><b>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</b><span>Thammasat Khlongluang Withayakhom School</span></div>
+    const head = `<div class="dsh-head">
       <div class="dsh-unit"><b>งานอาคารสถานที่และสาธารณูปโภค</b><span>Facility &amp; Utilities</span></div></div>`;
     if (D === undefined) return `<div class="card dsh">${head}<div class="muted" style="padding:16px">กำลังโหลดภาพรวม…</div></div>`;
     if (!D) return `<div class="card dsh">${head}<div class="notice warn" style="margin:12px">ภาพรวมยังไม่พร้อม (ผู้ดูแลต้องติดตั้ง repair_dashboard ในฐานข้อมูลก่อน)</div></div>`;
@@ -271,7 +271,6 @@
     setPage(x ? 'แก้ไขร่างคำร้อง' : 'แจ้งซ่อม', `<form class="card" id="rq-form"><div class="card-body form-grid">
       <div class="field full"><div class="notice info">${icon('info', 'i16')}<span><b>แบบบันทึกแจ้งซ่อม งานอาคารสถานที่และงานสาธารณูปโภค</b> · ช่องที่มี <span class="req">*</span> ต้องกรอกก่อนส่ง</span></div></div>
       <div class="field full"><label>ประเภทงาน ${R}</label><div class="chips">${Object.entries(CAT).map(([k, c]) => `<label class="chip"><input type="radio" name="category" value="${k}" ${(x ? x.category : '') === k ? 'checked' : ''} required> ${icon(c[1], 'i16')} ${c[0]}</label>`).join('')}</div><div class="help" id="rq-wh"></div></div>
-      <div class="field"><label>อีเมล</label><input class="input" value="${esc(x && x.requester_id !== me() ? '' : Store.profile.email || '')}" disabled></div>
       <div class="field"><label>ชื่อ - นามสกุล ผู้แจ้งซ่อม</label><input class="input" value="${esc(x ? x.requester_name : Store.profile.name)}" disabled></div>
       <div class="field"><label>ชื่อ - นามสกุล หัวหน้าอาคาร / งาน ${R}</label><select class="select" name="building_head">${opts(HEADS, raw('building_head'))}</select></div>
       <div class="field"><label>ตำแหน่ง ${R}</label><select class="select" name="position">${opts(POSITIONS, raw('position'))}</select></div>
