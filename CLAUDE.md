@@ -88,7 +88,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261208l` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261209a` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
@@ -242,6 +242,58 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
 - **Sidebar:** groups that fold (แจ้งซ่อมอาคารสถานที่, คลังพัสดุ, ระบบ; `data-fold`, saved in localStorage tk-nav-fold) and, on computers (> 820 px), the ☰ button
   narrows the sidebar to icons (`.shell.nav-mini`, saved in tk-nav-mini); a group button in the narrow mode opens the full sidebar. Phones keep the slide-in menu.
   Future services (จองห้องประชุม, ขอใช้รถ, งานความปลอดภัย) = one more `grp(...)` each in `nav()`.
+
+## Next module: บริการกิจกรรม (event / service booking) — DESIGN ONLY, waiting for the owner's approval (8 Dec 2026)
+
+- The owner pasted a long brief ("TK-ONE SERVICE MANAGEMENT SYSTEM" + "PRE-APPROVAL VALIDATION & EVENT MANAGEMENT") that says: no code before the
+  ER diagram, workflow, data dictionary, security design and UI prototype are approved. Claude did Phase 1 (read-only look at the database) and
+  wrote the review package: **docs/specs/2026-12-08-tk-one-service-booking-design.html** (also a private claude.ai page:
+  https://claude.ai/artifact/ByurRq1cQMjGCsBcwHpVty). **Nothing was built and the database was not changed for this module.**
+- Phase 1 facts it rests on: accounts = Supabase auth + profiles (no new user table); per-app roles pattern (repair_roles, sv_roles); `sv_rooms`
+  (188 classrooms of the room-check app, no capacity) and `tt_slots`/`tt_periods` (timetable with places incl. โดม) can feed room conflicts;
+  `inv_items` is consumable stock, not lendable equipment; notices + push_notify and private buckets + drive-sync exist.
+- Proposed (ADR-01…08 in the page): module inside this site (js/svc.js, sidebar group), 16 new `svc_*` tables, svc_roles (unit × role), svc_rooms /
+  svc_equipment new, holds with tstzrange + exclusion constraint (btree_gist) + advisory locks, check on submit / confirm on approve, gate
+  READY_FOR_APPROVAL computed in the database with check_version invalidation, override only by an `override` role with a reason, svc_audit
+  append-only, settings in svc_settings (nothing hard-coded). Delivery A (booking + checks + approval + calendar) → B (tasks, checklists, photos)
+  → C (repair / inventory links — needs a column in repair_requests, ask first — reports).
+- Open questions for the owner are listed at the end of the page (rooms + capacities, units and people, approval rules, lead times, who may override,
+  whether student accounts may book).
+- **Owner's answers, 8 Dec 2026 (design page updated, version 2):** the store (คลังพัสดุ) is used ONLY by repair requests — never link it to
+  this module; bookable places = หอประชุมอินทนิลฮอล · ห้องประชุมพลอยอินทนิล · ห้องประชุมเพชรอินทนิล (owner typed "เพรช") · ห้องประชุมแก้วอินทนิล · TK Dome;
+  book at least 7 and at most 30 days ahead; teachers / staff only (is_staff). Still open: ADR approval, room capacities / keepers / hours
+  (and whether TK Dome = "โดม" in tt_slots), units and people, approval rule + who may override. Not started building.
+- **Phase A BUILT and live (9 Dec 2026, owner: "เริ่มระยะ A ได้เลย"; ?v=20261209a):**
+  - **Database** (migration file db/migrations/20261209090000_svc_phase_a.sql, applied in three parts svc_phase_a_1_tables / _2_helpers_checks / _3_rpcs —
+    **never run the file again**; the owner once pasted it in the SQL Editor after part 1 and got "svc_settings already exists", nothing else changed):
+    11 tables svc_settings (rules / units / kinds jsonb), svc_rooms (5 rooms seeded, capacity NULL until the admin enters it, tt_place NULL — "TK Dome =
+    โดม" not confirmed), svc_equipment_cats (sound, screen, projector, mic → substitute mic_wired), svc_equipment (none seeded), svc_roles (unit × staff / lead,
+    '*' × approver / override), svc_bookings, svc_booking_services, svc_holds (tstzrange; EXCLUDE gist room_id extensions.gist_uuid_ops + span where confirmed),
+    svc_checks, svc_reviews (per check_version), svc_audit; private.svc_counters (EV-<พ.ศ.>-nnnn). RLS on all, select-only grants, zz_readonly_guard on all.
+    Read: requester, or svc_reads_all (TK-ONE admin = repair_roles admin, approver, override, executive), or a staff / lead of a unit the booking needs
+    (private.svc_unit_bookings, set-based); child tables = readers of the booking. Writes only: svc_save (create / edit / submit; lead time 7–30 days counted
+    from submitted_at; key edits after sending → check_version+1, opinions expire, holds tentative, back to pending_review), svc_review (unit staff / lead or
+    admin; room unit may set setup / teardown minutes), svc_decide (approve with advisory locks per equipment category + full recheck + confirm holds;
+    reject / revise / info / modify need a reason; override only svc_roles override + reason ≥ 10; small room-only request ≤ small_max_people may be decided
+    by the room unit lead; requester never approves own unless TK-ONE admin), svc_cancel, svc_recheck, svc_calendar (place / time / title only),
+    svc_admin_room / _equipment / _roles / _rules (TK-ONE admin). private.svc_run_checks = info, lead time, room (confirmed overlap = CONFLICT or
+    ALTERNATIVE_AVAILABLE + alternatives, other pending = PENDING_CHECK), capacity, opening hours, timetable (tt_slots when tt_place is set), equipment per
+    category (free = active items − out of service − confirmed holds in the span; substitute category → ALTERNATIVE_AVAILABLE), unit opinions (missing =
+    blocking), staff per unit (members − staff_needed of approved overlapping events). private.svc_refresh moves pending_review ⇄ ready_for_approval.
+    Notifications via push_notify, tags svc-*, urls '#/repair/svc/r/<id>' (sw.js maps them to '#/svc/r/<id>').
+    Rolled-back test 16 / 16 PASS (gate, reviews, other teacher cannot read, approve, conflict + insufficient after approval, gate refuses, exclusion stops a
+    forced double room, 3-day request refused, edit after approval re-checks, parent account refused, anon none, no direct writes, audit). Advisors: only
+    the accepted "authenticated can run definer function" kind for svc_*.
+  - **Site:** js/svc.js (`window.Svc`, loaded BEFORE repair.js), routes #/svc (my requests / waiting on me / all I can see), #/svc/new + edit/<id> (form:
+    title, unit, phone, date, start–end, room or other place, attendees, budget, service tiles with qty + detail, live hints for lead days and capacity),
+    #/svc/r/<id> (overview + pre-approval dashboard: checks with blocking badges and alternatives, the room's day bar with setup / teardown and other events,
+    unit opinions with the per-unit checklist `CHK`, decision buttons, history), #/svc/cal (week × rooms), #/svc/admin (rooms, equipment, people / roles via
+    repair_staff_list, rules). repair.js: window.TK {Store, setPage, me, DEPTS, render}, sidebar group "บริการกิจกรรม", bell lines `Svc.waiting()`, notices
+    filter includes svc%, Svc.init + loadList at boot. Checked headless with a fake database at 375 / 768 / 1280: no errors, nothing wider than the screen,
+    review / modify dialogs open full-screen on phones.
+  - **Before people use it:** the TK-ONE admin must enter room capacities (else "รอตรวจสอบ"), the equipment list, and the people of each unit + approvers
+    (without unit people nobody can give the required opinions — except the admin). Not built (phase B/C): tasks, checklists after approval, photos,
+    guests table, repair link, reports.
 
 ## State on 8 Dec 2026 and what is open
 

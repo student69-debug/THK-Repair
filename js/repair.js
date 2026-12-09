@@ -61,7 +61,7 @@
     notices: [],
     async loadNotices() {
       const since = new Date(Date.now() - 30 * 864e5).toISOString();
-      const { data, error } = await sb.from('notices').select('id,title,body,url,tag,at').or('tag.like.repair%,tag.eq.inv-low')
+      const { data, error } = await sb.from('notices').select('id,title,body,url,tag,at').or('tag.like.repair%,tag.eq.inv-low,tag.like.svc%')
         .gte('at', since).order('at', { ascending: false }).limit(15);
       if (error) throw error;
       this.notices = data || [];
@@ -148,6 +148,9 @@
     $('#nav').innerHTML = a('', 'layout-dashboard', 'หน้าแรก')
       + grp('repair', 'wrench', 'แจ้งซ่อมอาคารสถานที่', a('new', 'square-pen', 'แจ้งซ่อม') + a('mine', 'list', 'คำร้องของฉัน')
         + (Store.staff() ? `${Store.has('approver') ? a('approve', 'stamp', 'รออนุมัติ') : ''}${Store.has('technician') ? a('work', 'hammer', 'งานของช่าง') : ''}${a('all', 'folder-open', 'ทุกรายการ')}` : ''))
+      + grp('svc', 'calendar-check', 'บริการกิจกรรม', a('svc/new', 'calendar-plus', 'ขอใช้บริการ') + a('svc', 'list-checks', 'คำขอของฉัน')
+        + (window.Svc && Svc.loaded && Svc.waiting().length ? a('svc/inbox', 'inbox', `รอฉันดำเนินการ (${Svc.waiting().length})`) : a('svc/inbox', 'inbox', 'รอฉันดำเนินการ'))
+        + a('svc/cal', 'calendar-days', 'ปฏิทินห้อง') + (Store.isAdmin() ? a('svc/admin', 'settings-2', 'ตั้งค่าบริการกิจกรรม') : ''))
       + grp('store', 'package', 'คลังพัสดุ', Store.staff() ? a('inv', 'boxes', 'รายการพัสดุ') : '')
       + grp('sys', 'settings', 'ระบบ', Store.isAdmin() ? a('roles', 'users', 'ผู้ใช้และสิทธิ์') : '');
   }
@@ -914,12 +917,15 @@
     const items = Store.list.filter(waitsOnMe), btn = $('.bell-btn'), box = $('#bell-box');
     const low = Store.keeper() ? Store.items.filter(isLow) : [];
     const seen = seenAt(), unread = Store.notices.filter((x) => x.at > seen);
-    const n = items.length + (low.length ? 1 : 0) + unread.length;
+    // บริการกิจกรรม: requests waiting on my unit's opinion or my approval (loaded with the module)
+    const svcWait = window.Svc && Svc.loaded ? Svc.waiting() : [];
+    const n = items.length + (low.length ? 1 : 0) + unread.length + svcWait.length;
     btn.querySelector('.bell-n').textContent = n ? String(n) : '';
     if (window.Push) Push.badge(n);
     box.innerHTML = `<div class="bell-head">รอคุณดำเนินการ</div>${low.length ? `<a class="bell-item" href="#/inv?low=1">${icon('triangle-alert', 'i16')}<span>พัสดุใกล้หมด / หมด ${low.length} รายการ · ควรสั่งซื้อ</span></a>` : ''}
       ${items.slice(0, 30).map((x) => `<a class="bell-item" href="#/r/${esc(x.id)}">${icon('wrench', 'i16')}<span>${esc(x.doc_no || 'ร่าง')} · ${esc(ST[x.status][0])} · ${esc(x.item)}</span></a>`).join('')}
-      ${items.length || low.length ? '' : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}
+      ${svcWait.slice(0, 20).map((x) => `<a class="bell-item" href="#/svc/r/${esc(x.id)}">${icon('calendar-check', 'i16')}<span>${esc(x.doc_no || '')} · ${esc(x.status === 'ready_for_approval' ? 'รออนุมัติ' : 'รอความเห็นฝ่าย')} · ${esc(x.title)}</span></a>`).join('')}
+      ${items.length || low.length || svcWait.length ? '' : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}
       ${Store.notices.length ? `<div class="bell-head">ที่ได้รับล่าสุด (30 วัน)</div>${Store.notices.map((x) => `<a class="bell-item${x.at > seen ? ' unread' : ''}" href="${esc(noticeHref(x.url))}">${icon('bell-ring', 'i16')}<span><b>${esc(x.title)}</b>${x.body ? ` · ${esc(x.body)}` : ''}<br><span class="muted small">${fmtDate(x.at)}</span></span></a>`).join('')}` : ''}`;
   }
   // new notices since the last check pop up as a toast (the device's own push does the same when the page is closed)
@@ -945,6 +951,8 @@
     if (['mine', 'approve', 'work', 'all'].includes(path)) return listPage(path, q);
     if (path === 'roles') return rolesPage();
     if (path === 'inv') return invPage(q);
+    // บริการกิจกรรม (js/svc.js)
+    if ((path === 'svc' || path.startsWith('svc/')) && window.Svc) return Svc.route(path.slice(4), q);
     return home();
   }
 
@@ -1070,7 +1078,8 @@
       Store.profile = { ...p, name: p.name || p.email };
       Store.roles = new Set((rr || []).map((r) => r.role));
       // the store list only for people with a repair role; a failure (e.g. before the inventory migration) leaves it empty
-      await Promise.all([Store.load(), Store.staff() ? Store.loadItems().catch(() => { Store.items = []; }) : null]);
+      await Promise.all([Store.load(), Store.staff() ? Store.loadItems().catch(() => { Store.items = []; }) : null,
+        window.Svc ? Svc.init().then(() => Svc.loadList()).catch(() => { /* the module may be unavailable: the rest works */ }) : null]);
       $('#gate').hidden = true; document.querySelector('.shell').hidden = false;
       if (ls.get('tk-nav-mini') === '1') document.querySelector('.shell').classList.add('nav-mini');
       $('#user-name').textContent = Store.profile.name;
@@ -1127,6 +1136,8 @@
     if (sig() !== before && !/tab=(moves|report)/.test(location.hash)) render();
   }, 60000);
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
+  // shared with js/svc.js (บริการกิจกรรม)
+  window.TK = { Store, setPage, me, DEPTS, render };
   window.Repair = { _test: { waitsOnMe, CAT, ST, parseInv, jobUsage, isLow, formHtml, pdfName, HEAD_BUILDING } };
   boot();
 })();

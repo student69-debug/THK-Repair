@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ออกแบบระบบบริการกิจกรรม TK-ONE SERVICE</title>
+<meta name="claude:search" content="เอกสารออกแบบสำหรับตรวจก่อนพัฒนา ระบบจองห้องและขอใช้บริการกิจกรรมของ TK-ONE SERVICE: สถาปัตยกรรม แผนภาพฐานข้อมูล ขั้นตอนอนุมัติ พจนานุกรมข้อมูล การออกแบบความปลอดภัย และต้นแบบหน้าจอที่กดลองได้ คล้ายเอกสาร HLD/สเปกระบบ พร้อม UI prototype">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600&family=Sarabun:wght@400;600&display=swap">
+<style>
+/* VOICE: เอกสารออกแบบระบบสำหรับผู้บริหารและผู้ดูแลระบบ — สรุปก่อน ข้อเท็จจริงครบ สงบ
+   IDEA: แฟ้มเสนอโครงการของงานอาคารสถานที่ — ปกน้ำเงิน TK-ONE แล้วตามด้วยแผนผัง ตาราง และต้นแบบหน้าจอจริง
+   PICTURE: ต้นแบบหน้าจอ "ตรวจสอบก่อนอนุมัติ" ที่กดได้ อยู่ในกรอบแอป TK-ONE (แถบน้ำเงินซ้าย)
+   COLOUR/TYPE: navy #111770 นำ ขาว เทาอ่อน ฟ้า #2f6fed เป็นสีเน้น สีสถานะเขียว/เหลือง/แดงเฉพาะผลตรวจ · Kanit หัวข้อ + Sarabun เนื้อความ
+   LAYOUT: แถบหัวน้ำเงินเต็มกว้าง ลิงก์หัวข้อหนึ่งแถว แล้วแต่ละหัวข้อเป็นแถบ เนื้อหากว้างไม่เกิน 1180px */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#0d1220);--card:light-dark(#fff,#151c30);--ink:light-dark(#141a33,#e7ebf6);--mut:light-dark(#5a6382,#9aa4c2);--line:light-dark(#dfe3ee,#28304a);--navy:#111770;--acc:#2f6fed;--ok:#1f9d55;--warn:#c98a00;--bad:#d0342c;--soft:light-dark(#eef2ff,#1b2444)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'Sarabun',system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:'Kanit',sans-serif;font-weight:600;line-height:1.2;text-wrap:balance;margin:0 0 .5em}
+h2{font-size:clamp(24px,3vw,32px)}h3{font-size:19px;margin-top:1.4em}h4{font-size:16px;margin:1em 0 .3em}
+p{margin:.4em 0 .8em;max-width:75ch}a{color:var(--acc)}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.wrap{max-width:1180px;margin:0 auto}
+.hero{background:var(--navy);color:#fff}.hero h1{font-size:clamp(30px,4.4vw,48px);margin-bottom:.3em}.hero p{color:#d7dcff;font-size:17px}
+.hero .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:22px}
+.hero .facts div{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:12px 14px}
+.hero .facts b{display:block;font:600 22px 'Kanit',sans-serif;color:#fff}.hero .facts span{font-size:14px;color:#c9cff5}
+nav.toc{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line)}
+nav.toc .scroll{display:flex;gap:4px;padding:8px max(5vw,16px);overflow-x:auto;scrollbar-width:thin}
+nav.toc a{flex:none;padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--ink);font:500 14px 'Kanit',sans-serif}nav.toc a:hover{background:var(--soft)}
+@media(min-width:900px){nav.toc{position:sticky}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}
+.note{border-left:4px solid var(--acc);background:var(--soft);padding:10px 14px;border-radius:0 10px 10px 0;margin:12px 0}
+.note.warn{border-color:var(--warn)}
+figure{margin:16px 0}figure svg{width:100%;height:auto;max-width:100%;color:var(--ink)}figcaption{font-size:14px;color:var(--mut);margin-top:6px}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}th{font:600 14px 'Kanit',sans-serif;background:var(--soft)}
+.scroll{overflow-x:auto}code{font-size:14px;overflow-wrap:anywhere;background:var(--soft);padding:1px 5px;border-radius:5px}
+.tag{display:inline-block;padding:1px 8px;border-radius:99px;font:500 12.5px 'Kanit',sans-serif;white-space:nowrap}
+.t-ok{background:#dff4e7;color:#13663a}.t-bad{background:#fde3e1;color:#9d201a}.t-warn{background:#fff1cc;color:#7a5600}.t-info{background:#e1e9ff;color:#1d3fa8}.t-mut{background:#eceef4;color:#4a5270}
+ul.tight{margin:.3em 0;padding-left:1.2em}ul.tight li{margin:.15em 0}
+details{margin:8px 0}summary{cursor:pointer;font:500 16px 'Kanit',sans-serif;padding:6px 0}
+/* ---- prototype ---- */
+.app{display:grid;grid-template-columns:220px minmax(0,1fr);border-radius:16px;overflow:hidden;border:1px solid var(--line);background:light-dark(#f3f5fa,#10172a);min-height:620px}
+.side{background:var(--navy);color:#cfd5ff;padding:14px 10px;display:flex;flex-direction:column;gap:2px}
+.side .brand{display:flex;gap:8px;align-items:center;padding:4px 8px 14px;border-bottom:1px solid rgba(255,255,255,.12);margin-bottom:8px}
+.side .brand i{width:34px;height:34px;border-radius:50%;background:#fff;flex:none;display:grid;place-items:center;color:var(--navy);font:700 13px 'Kanit'}
+.side .brand b{font:600 14px 'Kanit';color:#fff;display:block}.side .brand small{font-size:11px;color:#aab3f0}
+.side .gh{font:500 12px 'Kanit';color:#98a2e6;padding:10px 10px 4px}
+.side button{all:unset;cursor:pointer;display:block;padding:9px 12px;border-radius:8px;font:400 14px 'Kanit';color:#dfe3ff}
+.side button:hover{background:rgba(255,255,255,.08)}.side button.on{background:rgba(255,255,255,.16);color:#fff}
+.side button:focus-visible{outline:2px solid #fff}
+.scr{padding:16px;display:none}.scr.on{display:block}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:12px}.top h3{margin:0;font-size:20px}
+.pc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.pc h4{margin-top:0}
+.btn{all:unset;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;border-radius:9px;font:500 14px 'Kanit';background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+.btn.pri{background:var(--navy);color:#fff;border-color:var(--navy)}.btn.ok{background:var(--ok);color:#fff;border-color:var(--ok)}.btn.bad{background:var(--bad);color:#fff;border-color:var(--bad)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}.btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.f{display:grid;gap:4px;margin-bottom:10px}.f label{font:500 14px 'Kanit'}
+.f input,.f select,.f textarea{font:16px 'Sarabun';padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+.row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips label{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:99px;padding:6px 12px;font:400 14px 'Kanit';cursor:pointer;background:var(--card)}
+.chips input{width:16px;height:16px;accent-color:var(--navy)}
+.gate li{list-style:none;padding:5px 0;border-bottom:1px dashed var(--line);display:flex;gap:8px;align-items:baseline}.gate{padding:0;margin:0}
+.gate .dot{width:10px;height:10px;border-radius:50%;flex:none;transform:translateY(1px)}
+.tl{position:relative;height:74px;border:1px solid var(--line);border-radius:10px;background:var(--card);overflow:hidden}
+.tl .b{position:absolute;top:22px;height:30px;border-radius:6px;font:500 12px 'Kanit';color:#fff;display:flex;align-items:center;padding:0 6px;white-space:nowrap;overflow:hidden}
+.tl .h{position:absolute;top:2px;font-size:11px;color:var(--mut);transform:translateX(-50%)}
+.meter{height:10px;border-radius:99px;background:var(--line);overflow:hidden}.meter i{display:block;height:100%;background:var(--ok)}
+.cal{display:grid;grid-template-columns:90px repeat(5,minmax(0,1fr));gap:4px;font-size:13px}
+.cal div{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:5px;min-height:46px}.cal .hd{font:500 13px 'Kanit';background:var(--soft);min-height:0}
+.ev{display:block;border-radius:5px;padding:2px 5px;margin-bottom:3px;color:#fff;font-size:12px}
+.chk{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.ph{display:flex;gap:6px;flex-wrap:wrap}.ph span{width:52px;height:40px;border-radius:6px;background:repeating-linear-gradient(45deg,var(--soft),var(--soft) 6px,var(--line) 6px,var(--line) 12px);display:grid;place-items:center;font-size:10px;color:var(--mut)}
+.small{font-size:13.5px;color:var(--mut)}
+.dlg{border:0;border-radius:14px;padding:18px;max-width:460px;width:calc(100% - 32px);background:var(--card);color:var(--ink)}.dlg::backdrop{background:rgba(10,14,40,.5)}
+@media(max-width:760px){.app{grid-template-columns:1fr}.side{flex-direction:row;overflow-x:auto;padding:8px}.side .brand,.side .gh{display:none}.side button{flex:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.cal{grid-template-columns:64px repeat(5,minmax(0,1fr));font-size:11px}}
+@media(prefers-reduced-motion:no-preference){.scr.on{animation:fade .18s ease-out}@keyframes fade{from{opacity:.3}}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band hero"><div class="wrap">
+  <h1>ระบบบริการกิจกรรม TK-ONE SERVICE: ส่งคำขอครั้งเดียว ตรวจความพร้อมก่อนอนุมัติ แล้วแจกงานให้ทุกฝ่าย</h1>
+  <p>เอกสารออกแบบสำหรับตรวจก่อนเริ่มพัฒนา (Phase 1–4) · กลุ่มบริหารงานทั่วไป ร.ร.ธรรมศาสตร์คลองหลวงวิทยาคม · ฉบับร่าง 8 ธ.ค. 2569 · ยังไม่มีการเขียนโค้ดหรือแก้ฐานข้อมูลสำหรับระบบนี้</p>
+  <div class="facts">
+    <div><b>ใช้ของเดิม</b><span>บัญชีผู้ใช้ Supabase + profiles, ระบบแจ้งเตือน, แจ้งซ่อม, Drive</span></div>
+    <div><b>16 ตารางใหม่</b><span>ขึ้นต้น svc_ ไม่ชนตารางเดิม ไม่สร้างตารางผู้ใช้ซ้ำ</span></div>
+    <div><b>11 สถานะ</b><span>มีด่านตรวจ READY_FOR_APPROVAL ก่อนถึงผู้อนุมัติ</span></div>
+    <div><b>3 ระยะส่งมอบ</b><span>A จอง+ตรวจ+อนุมัติ · B งานย่อย+ภาพ · C เชื่อมแจ้งซ่อม+รายงาน</span></div>
+  </div>
+</div></header>
+
+<nav class="toc" aria-label="หัวข้อ"><div class="scroll">
+  <a href="#summary">สรุป</a><a href="#existing">ระบบเดิม</a><a href="#arch">สถาปัตยกรรม</a><a href="#er">ER Diagram</a><a href="#flow">Workflow</a><a href="#gate">ตรวจก่อนอนุมัติ</a><a href="#dict">Data Dictionary</a><a href="#security">ความปลอดภัย</a><a href="#proto">UI Prototype</a><a href="#adr">การตัดสินใจ (ADR)</a><a href="#plan">แผนพัฒนา</a><a href="#ask">ขอให้ยืนยัน</a>
+</div></nav>
+
+<section class="band" id="summary"><div class="wrap">
+  <h2>สรุป: สร้างเป็นโมดูลใหม่ในเว็บ TK-ONE SERVICE เดิม ใช้บัญชีและการแจ้งเตือนเดิม ทุกการตรวจและการอนุมัติทำในฐานข้อมูล</h2>
+  <div class="grid2">
+    <div class="card"><h4>สิ่งที่ผู้ใช้จะได้</h4><ul class="tight">
+      <li>แบบฟอร์มเดียว: ชื่อกิจกรรม วันเวลา สถานที่ จำนวนคน + ติ๊กบริการเสริม (ห้อง เครื่องเสียง จอ โปรเจกเตอร์ ไมค์ ถ่ายภาพ/วิดีโอ จัดโต๊ะเก้าอี้ เวที ทำความสะอาด รับรองแขก อาหารเครื่องดื่ม)</li>
+      <li>เลขที่คำขอหลักเดียว เช่น <code>EV-2569-0012</code> แล้วระบบแตกเป็นงานย่อยให้แต่ละฝ่ายเอง</li>
+      <li>ตรวจห้องซ้อน อุปกรณ์ไม่พอ คนไม่พอ คาบเรียนชน และเวลาจัด/เก็บสถานที่ ก่อนถึงผู้อนุมัติ</li>
+      <li>ผู้อนุมัติเห็นทุกอย่างในหน้าเดียว: ความพร้อม ความเสี่ยง ความเห็นแต่ละฝ่าย งบประมาณ</li>
+      <li>ฝ่ายปฏิบัติมี checklist + ภาพก่อน/ระหว่าง/หลังงาน ผู้จองตามสถานะได้หน้าเดียว</li>
+    </ul></div>
+    <div class="card"><h4>หลักที่ยึด</h4><ul class="tight">
+      <li>ไม่มี login ใหม่ ไม่มีตารางผู้ใช้ใหม่ ไม่แตะข้อมูลเดิม: ตารางเดิมเพิ่มได้เพียงคอลัมน์อ้างอิง (เช่น <code>repair_requests.booking_id</code>) ในระยะ C และต้องขออนุญาตก่อน</li>
+      <li>เงื่อนไขทั้งหมด (เวลาจองล่วงหน้า ชั่วโมงเปิด เวลาจัด/เก็บ ฝ่ายที่ต้องให้ความเห็น ผู้มีสิทธิ์อนุมัติข้อยกเว้น) อยู่ในตารางตั้งค่า ผู้ดูแลแก้ได้ ไม่ฝังในโค้ด</li>
+      <li>หน้าเว็บส่งแค่ "คำขอ" ผลตรวจ สถานะ และการอนุมัติ คำนวณใหม่ในฐานข้อมูลทุกครั้ง ไม่เชื่อค่าจากหน้าเว็บ</li>
+      <li>ห้องเดียวกันซ้อนเวลาไม่ได้ระดับฐานข้อมูล (exclusion constraint) แม้กดพร้อมกัน</li>
+    </ul></div>
+  </div>
+</div></section>
+
+<section class="band" id="existing" style="background:var(--card)"><div class="wrap">
+  <h2>Phase 1 ระบบเดิมที่ตรวจแล้ว: มีโครงพร้อมต่อยอด 5 ส่วน และมีข้อมูลห้อง/ตารางสอนให้ใช้ตรวจการชน</h2>
+  <p class="small">ตรวจจากฐานข้อมูล Supabase โปรเจกต์เดียวกัน (อ่านอย่างเดียว) และโค้ดเว็บ TK-ONE SERVICE ณ 8 ธ.ค. 2569 · ตัวเลขเป็นจำนวนแถวโดยประมาณ ไม่มีข้อมูลส่วนบุคคล</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>ของเดิม</th><th>สิ่งที่พบ</th><th>ใช้ในระบบใหม่อย่างไร</th></tr></thead><tbody>
+    <tr><td>บัญชีผู้ใช้</td><td>Supabase Auth + <code>public.profiles</code> (ครู 210 · ผู้ดูแล 4 · หัวหน้าระดับ 19 · ผู้บริหาร 1 …) ใช้ร่วมกับ Student Life</td><td>ใช้ตรงๆ ผู้จอง/ผู้รับผิดชอบอ้าง <code>profiles.id</code> ไม่สร้างตารางผู้ใช้</td></tr>
+    <tr><td>สิทธิ์ราย app</td><td><code>repair_roles</code> (admin / approver / technician / storekeeper) แยกจากสิทธิ์ Student Life</td><td>เพิ่ม <code>svc_roles</code> แบบเดียวกัน แต่มี "ฝ่าย" กำกับ · ผู้ดูแล TK-ONE = <code>repair_roles.admin</code> คนเดียวกัน</td></tr>
+    <tr><td>ห้อง</td><td><code>sv_rooms</code> 188 ห้อง (ห้องเรียนของระบบตรวจห้อง) ไม่มีความจุ/เวลาเปิด</td><td>ไม่แก้ตารางนี้ · ห้องที่จองได้อยู่ใน <code>svc_rooms</code> ใหม่ อ้างรหัส sv_rooms ได้ (ไม่บังคับ)</td></tr>
+    <tr><td>ตารางสอน</td><td><code>tt_slots</code> + <code>tt_periods</code> (มีสถานที่ เช่น โดม สนาม ห้อง 321)</td><td>ห้องที่ใช้สอนด้วย ตรวจชนกับคาบเรียนได้อัตโนมัติ</td></tr>
+    <tr><td>คลังพัสดุ</td><td><code>inv_items</code>/<code>inv_moves</code> = ของสิ้นเปลือง เบิกแล้วลดยอด</td><td><b>ไม่เชื่อมกับระบบนี้</b> คลังพัสดุใช้เฉพาะงานแจ้งซ่อม (เจ้าของยืนยัน 8 ธ.ค. 2569) · อุปกรณ์ยืม-คืน (ไมค์ โปรเจกเตอร์) อยู่ใน <code>svc_equipment</code> ใหม่</td></tr>
+    <tr><td>แจ้งซ่อม</td><td><code>repair_requests</code> + <code>repair_action</code></td><td>ระหว่างจัดสถานที่พบของเสีย กด "แจ้งซ่อม" จากงานย่อยได้ (ระยะ C เพิ่มคอลัมน์อ้างอิงคำขอ)</td></tr>
+    <tr><td>แจ้งเตือน</td><td><code>private.push_notify</code> → กระดิ่ง <code>notices</code> + Web Push มือถือ/คอม</td><td>ใช้ตัวเดิม ไม่สร้างตาราง notifications ใหม่</td></tr>
+    <tr><td>ไฟล์/รูป</td><td>Storage 13 bucket แบบ private + สำเนาเข้า Google Drive (drive-sync) ตามกฎโรงเรียน</td><td>bucket ใหม่ <code>svc-files</code> + สาขาใน drive_sync_target ("บริการกิจกรรม/ปี/เลขที่/…")</td></tr>
+    <tr><td>บันทึกประวัติ</td><td>ตารางเดิมเก็บ log เป็น jsonb ในแถว + <code>registry_history</code></td><td>ใช้ <code>svc_audit</code> แบบเพิ่มอย่างเดียว (แก้/ลบไม่ได้)</td></tr>
+  </tbody></table></div>
+</div></section>
+
+<section class="band" id="arch"><div class="wrap">
+  <h2>สถาปัตยกรรม: หน้าเว็บเรียกได้แค่ฟังก์ชัน svc_* ฟังก์ชันตรวจสิทธิ์ ตรวจทรัพยากร และเขียนประวัติในธุรกรรมเดียว</h2>
+  <figure>
+  <svg viewBox="0 0 1100 430" role="img" aria-label="หน้าเว็บ TK-ONE SERVICE เรียกฟังก์ชัน svc ใน Supabase ซึ่งเขียนตาราง svc และอ่านตารางเดิม แล้วส่งแจ้งเตือนและไฟล์ไป Drive">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+    <g font-family="Kanit,sans-serif" font-size="13" fill="currentColor">
+      <rect x="20" y="40" width="230" height="300" rx="14" fill="none" stroke="currentColor"/>
+      <text x="135" y="66" text-anchor="middle" font-weight="600">เว็บ TK-ONE SERVICE (มือถือ/คอม)</text>
+      <rect x="40" y="86" width="190" height="38" rx="8" fill="none" stroke="currentColor"/><text x="135" y="110" text-anchor="middle">แจ้งซ่อม (เดิม)</text>
+      <rect x="40" y="134" width="190" height="38" rx="8" fill="none" stroke="currentColor"/><text x="135" y="158" text-anchor="middle">คลังพัสดุ (เดิม)</text>
+      <rect x="40" y="182" width="190" height="64" rx="8" fill="#2f6fed" opacity=".14" stroke="#2f6fed"/><text x="135" y="208" text-anchor="middle" font-weight="600">บริการกิจกรรม (ใหม่)</text><text x="135" y="228" text-anchor="middle" font-size="12">จอง · ตรวจ · อนุมัติ · งานย่อย</text>
+      <rect x="40" y="256" width="190" height="38" rx="8" fill="none" stroke="currentColor"/><text x="135" y="280" text-anchor="middle">กระดิ่ง + Web Push</text>
+      <text x="135" y="322" text-anchor="middle" font-size="12">publishable key เท่านั้น</text>
+
+      <rect x="330" y="40" width="250" height="300" rx="14" fill="none" stroke="currentColor"/>
+      <text x="455" y="66" text-anchor="middle" font-weight="600">Supabase (โปรเจกต์เดิม)</text>
+      <rect x="350" y="86" width="210" height="38" rx="8" fill="none" stroke="currentColor"/><text x="455" y="110" text-anchor="middle">Auth (บัญชีเดียวกับ Student Life)</text>
+      <rect x="350" y="140" width="210" height="84" rx="8" fill="#2f6fed" opacity=".14" stroke="#2f6fed"/><text x="455" y="164" text-anchor="middle" font-weight="600">RPC svc_* (SECURITY DEFINER)</text><text x="455" y="184" text-anchor="middle" font-size="12">ตรวจสิทธิ์ · ล็อกทรัพยากร</text><text x="455" y="202" text-anchor="middle" font-size="12">ตรวจชน · เขียน audit</text>
+      <rect x="350" y="240" width="210" height="38" rx="8" fill="none" stroke="currentColor"/><text x="455" y="264" text-anchor="middle">RLS อ่านตามสิทธิ์ / ฝ่าย</text>
+      <rect x="350" y="290" width="210" height="34" rx="8" fill="none" stroke="currentColor"/><text x="455" y="312" text-anchor="middle">Storage svc-files (private)</text>
+
+      <rect x="660" y="40" width="200" height="140" rx="14" fill="#2f6fed" opacity=".14" stroke="#2f6fed"/>
+      <text x="760" y="66" text-anchor="middle" font-weight="600">ตาราง svc_* (ใหม่)</text>
+      <text x="760" y="92" text-anchor="middle" font-size="12">bookings · services · holds</text><text x="760" y="112" text-anchor="middle" font-size="12">reviews · checks · tasks</text><text x="760" y="132" text-anchor="middle" font-size="12">files · audit · settings</text><text x="760" y="152" text-anchor="middle" font-size="12">rooms · equipment · roles</text>
+      <rect x="660" y="200" width="200" height="140" rx="14" fill="none" stroke="currentColor"/>
+      <text x="760" y="226" text-anchor="middle" font-weight="600">ตารางเดิม (อ่าน/อ้าง)</text>
+      <text x="760" y="252" text-anchor="middle" font-size="12">profiles · repair_roles</text><text x="760" y="272" text-anchor="middle" font-size="12">tt_slots · tt_periods · sv_rooms</text><text x="760" y="292" text-anchor="middle" font-size="12">repair_requests (ระยะ C)</text><text x="760" y="312" text-anchor="middle" font-size="12">notices · push_subs</text>
+
+      <rect x="930" y="60" width="150" height="54" rx="10" fill="none" stroke="currentColor"/><text x="1005" y="84" text-anchor="middle">push-send</text><text x="1005" y="102" text-anchor="middle" font-size="12">มือถือ / คอม</text>
+      <rect x="930" y="270" width="150" height="54" rx="10" fill="none" stroke="currentColor"/><text x="1005" y="294" text-anchor="middle">drive-sync</text><text x="1005" y="312" text-anchor="middle" font-size="12">Google Drive</text>
+
+      <line x1="250" y1="214" x2="348" y2="182" stroke="currentColor" marker-end="url(#ar)"/><text x="296" y="186" text-anchor="middle" font-size="12">rpc()</text>
+      <line x1="250" y1="110" x2="348" y2="106" stroke="currentColor" marker-end="url(#ar)"/><text x="298" y="98" text-anchor="middle" font-size="12">sign in</text>
+      <line x1="560" y1="170" x2="658" y2="120" stroke="currentColor" marker-end="url(#ar)"/><text x="610" y="134" text-anchor="middle" font-size="12">เขียน</text>
+      <line x1="560" y1="200" x2="658" y2="262" stroke="currentColor" marker-end="url(#ar)"/><text x="612" y="246" text-anchor="middle" font-size="12">อ่าน/อ้าง</text>
+      <line x1="860" y1="110" x2="928" y2="90" stroke="currentColor" marker-end="url(#ar)"/><text x="895" y="88" text-anchor="middle" font-size="12">notify</text>
+      <path d="M560 307H600V372H1005V326" fill="none" stroke="currentColor" marker-end="url(#ar)"/><text x="800" y="364" text-anchor="middle" font-size="12">คัดลอกไฟล์ทุกภาพ/เอกสาร</text>
+      <text x="1005" y="134" text-anchor="middle" font-size="12">ถึงผู้จอง · ฝ่าย</text><text x="1005" y="152" text-anchor="middle" font-size="12">ผู้อนุมัติ (กระดิ่งในเว็บด้วย)</text>
+    </g>
+  </svg>
+  <figcaption>หน้าเว็บไม่เขียนตารางโดยตรง ทุกการเปลี่ยนสถานะผ่าน RPC ที่ตรวจสิทธิ์และทรัพยากรภายใน แล้วแจ้งเตือนผ่านระบบเดิม</figcaption>
+  </figure>
+  <p>หน้าใหม่อยู่ในเว็บ TK-ONE SERVICE เดิม (กลุ่มเมนู "บริการกิจกรรม" ในแถบซ้ายที่ยุบได้แล้ว) ใช้ไฟล์ CSS/ส่วนประกอบเดิม แยกโค้ดเป็น <code>js/svc.js</code> เพื่อไม่กระทบแจ้งซ่อมและคลังพัสดุ</p>
+</div></section>
+
+<section class="band" id="er" style="background:var(--card)"><div class="wrap">
+  <h2>ER Diagram: คำขอหลักหนึ่งรายการ แตกเป็นบริการ การจองทรัพยากร ความเห็นฝ่าย และงานย่อย</h2>
+  <figure>
+  <svg viewBox="0 0 1100 530" role="img" aria-label="แผนภาพความสัมพันธ์ตาราง svc: profiles ผู้จอง svc_bookings ซึ่งมีบริการ การจองทรัพยากร ความเห็นและผลตรวจ งานย่อย และไฟล์กับประวัติ">
+    <defs><marker id="cr" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 0L12 6L0 12M12 0V12" fill="none" stroke="currentColor"/></marker></defs>
+    <g font-family="Kanit,sans-serif" font-size="12.5" fill="currentColor">
+      <g stroke="currentColor" fill="none">
+        <rect x="30" y="30" width="190" height="64" rx="10"/><rect x="300" y="30" width="200" height="64" rx="10"/><rect x="560" y="30" width="200" height="64" rx="10"/><rect x="840" y="30" width="230" height="64" rx="10"/>
+        <rect x="30" y="230" width="190" height="64" rx="10"/><rect x="360" y="215" width="300" height="100" rx="10" stroke="#2f6fed" stroke-width="2"/><rect x="840" y="235" width="230" height="64" rx="10"/>
+        <rect x="30" y="430" width="190" height="64" rx="10"/><rect x="300" y="430" width="200" height="64" rx="10"/><rect x="560" y="430" width="200" height="64" rx="10"/><rect x="840" y="430" width="230" height="64" rx="10"/>
+      </g>
+      <text x="125" y="56" text-anchor="middle" font-weight="600">profiles (เดิม)</text><text x="125" y="76" text-anchor="middle">ผู้จอง · ผู้อนุมัติ · เจ้าหน้าที่</text>
+      <text x="400" y="56" text-anchor="middle" font-weight="600">svc_rooms</text><text x="400" y="76" text-anchor="middle">ความจุ · เวลาจัด/เก็บ · tt_place</text>
+      <text x="660" y="56" text-anchor="middle" font-weight="600">svc_equipment (+cats)</text><text x="660" y="76" text-anchor="middle">จำนวนทั้งหมด · ซ่อม/งดใช้</text>
+      <text x="955" y="56" text-anchor="middle" font-weight="600">svc_holds</text><text x="955" y="76" text-anchor="middle">ห้องหรืออุปกรณ์ · ช่วงเวลา · จำนวน</text>
+      <text x="125" y="256" text-anchor="middle" font-weight="600">svc_roles</text><text x="125" y="276" text-anchor="middle">user · ฝ่าย · บทบาท</text>
+      <text x="510" y="242" text-anchor="middle" font-weight="600" font-size="14">svc_bookings</text><text x="510" y="264" text-anchor="middle">เลขที่ EV-yyyy-nnnn · ผู้จอง · กิจกรรม</text><text x="510" y="284" text-anchor="middle">เวลา · สถานที่ · จำนวนคน · สถานะ</text><text x="510" y="304" text-anchor="middle">check_version · งบประมาณ</text>
+      <text x="955" y="261" text-anchor="middle" font-weight="600">svc_booking_services</text><text x="955" y="281" text-anchor="middle">บริการ · ฝ่าย · รายละเอียด</text>
+      <text x="125" y="456" text-anchor="middle" font-weight="600">svc_settings</text><text x="125" y="476" text-anchor="middle">เงื่อนไขทั้งหมด (admin)</text>
+      <text x="400" y="456" text-anchor="middle" font-weight="600">svc_files · guests · audit</text><text x="400" y="476" text-anchor="middle">ภาพ/เอกสาร · แขก · ประวัติ</text>
+      <text x="660" y="456" text-anchor="middle" font-weight="600">svc_reviews · svc_checks</text><text x="660" y="476" text-anchor="middle">ความเห็นฝ่าย · ผลตรวจ</text>
+      <text x="955" y="456" text-anchor="middle" font-weight="600">svc_tasks</text><text x="955" y="476" text-anchor="middle">+ task_checks · task_people</text>
+      <g stroke="currentColor" fill="none">
+        <path d="M125 94V228" marker-end="url(#cr)"/>
+        <path d="M220 80H265V260H358" marker-end="url(#cr)"/>
+        <path d="M400 94V150H940V96" marker-end="url(#cr)"/><path d="M660 94V150"/>
+        <path d="M600 215V185H1000V96" marker-end="url(#cr)"/>
+        <path d="M660 265H838" marker-end="url(#cr)"/>
+        <path d="M410 315V428" marker-end="url(#cr)"/>
+        <path d="M610 315V428" marker-end="url(#cr)"/>
+        <path d="M650 315V360H900V428" marker-end="url(#cr)"/>
+        <path d="M1010 299V428" marker-end="url(#cr)"/>
+      </g>
+      <text x="136" y="170">1 คน : หลายบทบาท</text><text x="272" y="200">ผู้จอง 1 : หลายคำขอ</text>
+      <text x="700" y="142">hold อ้างห้องหรืออุปกรณ์</text><text x="760" y="178">คำขอ 1 : หลาย hold</text>
+      <text x="690" y="257">1 : หลายบริการ</text><text x="420" y="380">ทุกไฟล์มี booking + task</text><text x="620" y="400">ตาม check_version</text>
+      <text x="760" y="352">งานย่อยตามบริการ</text><text x="1002" y="380" text-anchor="end">บริการ 1 : งาน</text>
+    </g>
+  </svg>
+  <figcaption>ตารางใหม่ทั้งหมดขึ้นต้น svc_ · ตารางเดิมถูกอ้างเท่านั้น · รายละเอียดคอลัมน์อยู่ใน Data Dictionary</figcaption>
+  </figure>
+  <h3>ชื่อตารางในสเปก → ชื่อที่ใช้จริง</h3>
+  <div class="scroll"><table class="stack"><thead><tr><th>ในสเปก</th><th>ในระบบ</th><th>เหตุผล</th></tr></thead><tbody>
+    <tr><td>rooms / equipment / equipment_categories</td><td>svc_rooms / svc_equipment / svc_equipment_cats</td><td>ใส่ prefix กันชน <code>sv_rooms</code>, <code>inv_items</code> เดิม</td></tr>
+    <tr><td>service_bookings / booking_services</td><td>svc_bookings / svc_booking_services</td><td>ตรงตามสเปก</td></tr>
+    <tr><td>resource_reservations</td><td>svc_holds</td><td>มี exclusion constraint กันห้องซ้อน</td></tr>
+    <tr><td>venue_setup_requests / catering_requests</td><td>อยู่ใน svc_booking_services.detail (jsonb ตามชนิดบริการ)</td><td>ลดตารางที่ต้อง join · ชนิดบริการเพิ่มได้จากการตั้งค่า</td></tr>
+    <tr><td>booking_guests</td><td>svc_guests</td><td>เก็บชื่อแขก/วิทยากรเท่าที่จำเป็น</td></tr>
+    <tr><td>service_tasks / task_assignments / task_checklists</td><td>svc_tasks / svc_task_people / svc_task_checks</td><td>ตรงตามสเปก</td></tr>
+    <tr><td>task_photos / documents</td><td>svc_files</td><td>ตารางเดียว แยกด้วย kind + phase</td></tr>
+    <tr><td>notifications</td><td>notices (เดิม)</td><td>กระดิ่งและ Web Push มีแล้ว</td></tr>
+    <tr><td>approval_history / activity_logs</td><td>svc_audit</td><td>บันทึกเดียว เพิ่มอย่างเดียว</td></tr>
+    <tr><td>(เพิ่ม)</td><td>svc_reviews · svc_checks · svc_settings · svc_roles</td><td>ความเห็นฝ่าย · ผลตรวจทรัพยากร · เงื่อนไข · สิทธิ์</td></tr>
+  </tbody></table></div>
+</div></section>
+
+<section class="band" id="flow"><div class="wrap">
+  <h2>Workflow: คำขอผ่านด่านตรวจความพร้อมก่อนถึงผู้อนุมัติ แก้ข้อมูลสำคัญเมื่อไรต้องตรวจใหม่</h2>
+  <figure>
+  <svg viewBox="0 0 1100 330" role="img" aria-label="สถานะคำขอจากร่าง ส่ง ตรวจ พร้อมอนุมัติ อนุมัติ เตรียมงาน พร้อมใช้ เสร็จ และทางแยกส่งกลับ ไม่อนุมัติ ยกเลิก">
+    <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+    <g font-family="Kanit,sans-serif" font-size="12.5" fill="currentColor">
+      <g fill="none" stroke="currentColor">
+        <rect x="10" y="120" width="100" height="56" rx="10"/><rect x="140" y="120" width="120" height="56" rx="10"/><rect x="290" y="120" width="140" height="56" rx="10"/>
+        <rect x="460" y="120" width="150" height="56" rx="10" stroke="#2f6fed" stroke-width="2"/><rect x="640" y="120" width="110" height="56" rx="10" stroke="#1f9d55" stroke-width="2"/>
+        <rect x="780" y="120" width="130" height="56" rx="10"/><rect x="940" y="120" width="70" height="56" rx="10"/><rect x="1020" y="120" width="72" height="56" rx="10"/>
+        <rect x="270" y="10" width="180" height="50" rx="10" stroke="#c98a00"/><rect x="470" y="10" width="160" height="50" rx="10" stroke="#c98a00"/>
+        <rect x="560" y="250" width="120" height="50" rx="10" stroke="#d0342c"/><rect x="760" y="250" width="200" height="50" rx="10" stroke="#d0342c"/>
+      </g>
+      <text x="60" y="144" text-anchor="middle" font-weight="600">DRAFT</text><text x="60" y="162" text-anchor="middle">ร่าง</text>
+      <text x="200" y="144" text-anchor="middle" font-weight="600">SUBMITTED</text><text x="200" y="162" text-anchor="middle">ส่งแล้ว · ตรวจอัตโนมัติ</text>
+      <text x="360" y="144" text-anchor="middle" font-weight="600">PENDING_REVIEW</text><text x="360" y="162" text-anchor="middle">ฝ่ายต่างๆ ให้ความเห็น</text>
+      <text x="535" y="144" text-anchor="middle" font-weight="600">READY_FOR_APPROVAL</text><text x="535" y="162" text-anchor="middle">ผ่านด่านครบ</text>
+      <text x="695" y="144" text-anchor="middle" font-weight="600">APPROVED</text><text x="695" y="162" text-anchor="middle">สร้างงานย่อย</text>
+      <text x="845" y="144" text-anchor="middle" font-weight="600">IN_PREPARATION</text><text x="845" y="162" text-anchor="middle">ฝ่ายลงมือ</text>
+      <text x="975" y="144" text-anchor="middle" font-weight="600">READY</text><text x="975" y="162" text-anchor="middle">พร้อมใช้</text>
+      <text x="1056" y="144" text-anchor="middle" font-weight="600">DONE</text><text x="1056" y="162" text-anchor="middle">เสร็จ</text>
+      <text x="360" y="32" text-anchor="middle" font-weight="600">NEEDS_REVISION</text><text x="360" y="50" text-anchor="middle">ส่งกลับให้ผู้จองแก้</text>
+      <text x="550" y="32" text-anchor="middle" font-weight="600">INFO_REQUESTED</text><text x="550" y="50" text-anchor="middle">ขอข้อมูลเพิ่ม</text>
+      <text x="620" y="280" text-anchor="middle" font-weight="600">REJECTED</text>
+      <text x="860" y="272" text-anchor="middle" font-weight="600">CANCELLED</text><text x="860" y="290" text-anchor="middle">ผู้จองยกเลิก · แจ้งทุกฝ่าย</text>
+      <g stroke="currentColor" fill="none">
+        <path d="M110 148H138" marker-end="url(#a2)"/><path d="M260 148H288" marker-end="url(#a2)"/><path d="M430 148H458" marker-end="url(#a2)"/><path d="M610 148H638" marker-end="url(#a2)"/>
+        <path d="M750 148H778" marker-end="url(#a2)"/><path d="M910 148H938" marker-end="url(#a2)"/><path d="M1010 148H1018" marker-end="url(#a2)"/>
+        <path d="M340 120V62" marker-end="url(#a2)"/><path d="M300 60V90H200V118" marker-end="url(#a2)" stroke-dasharray="4 4"/>
+        <path d="M535 120V62" marker-end="url(#a2)"/><path d="M500 60V100H400V118" marker-end="url(#a2)" stroke-dasharray="4 4"/>
+        <path d="M560 176V248" marker-end="url(#a2)"/><path d="M845 176V248" marker-end="url(#a2)"/>
+        <path d="M695 176V210H380V178" marker-end="url(#a2)" stroke-dasharray="4 4"/>
+      </g>
+      <text x="215" y="84" font-size="12">แก้แล้วส่งใหม่</text><text x="420" y="94" font-size="12">ตอบแล้ว</text><text x="440" y="226" font-size="12">แก้ วัน/เวลา/ห้อง/จำนวน/ทรัพยากร หลังอนุมัติ → ตรวจใหม่</text>
+    </g>
+  </svg>
+  <figcaption>สถานะเปลี่ยนได้เฉพาะผ่านฟังก์ชันในฐานข้อมูล · เส้นประ = ย้อนกลับ · การยกเลิกทำได้จากทุกสถานะก่อน DONE</figcaption>
+  </figure>
+  <div class="grid2">
+    <div class="card"><h4>ใครทำอะไร</h4><ul class="tight">
+      <li><b>ผู้จอง</b> (ครู/บุคลากรทุกคน): สร้าง แก้ ส่ง ยกเลิก ตอบคำถาม ดูภาพ/สถานะของคำขอตัวเอง</li>
+      <li><b>เจ้าหน้าที่ฝ่าย</b> (ห้องประชุม · อาคารสถานที่ · โสตฯ · รับรอง · อาหาร · สื่อ/ถ่ายภาพ): ให้ความเห็นก่อนอนุมัติ ทำงานย่อย แนบภาพ</li>
+      <li><b>หัวหน้าฝ่าย</b>: มอบหมายคน ปิดงานย่อย ส่งงานกลับแก้</li>
+      <li><b>ผู้อนุมัติ</b> (ตามประเภท/ขนาดงานในการตั้งค่า): อนุมัติ · ไม่อนุมัติ · ส่งกลับ · ขอข้อมูล · เปลี่ยนเงื่อนไขบริการ</li>
+      <li><b>ผู้อนุมัติข้อยกเว้น</b> (กำหนดรายคน): อนุมัติทั้งที่ยังมีปัญหาบังคับ ต้องเขียนเหตุผล บันทึกใน audit</li>
+      <li><b>ผู้ดูแล TK-ONE</b>: ห้อง อุปกรณ์ ฝ่าย สิทธิ์ และเงื่อนไขทั้งหมด</li>
+    </ul></div>
+    <div class="card"><h4>อนุมัติตามเงื่อนไข (ตัวอย่างค่าเริ่มต้น แก้ได้)</h4><ul class="tight">
+      <li>จองห้องอย่างเดียว ≤ 40 คน ไม่มีบริการเสริม → หัวหน้างานห้องประชุมอนุมัติ</li>
+      <li>มีบริการเสริม หรือ > 40 คน → ฝ่ายที่เกี่ยวข้องให้ความเห็นครบ → รองผู้อำนวยการกลุ่มบริหารทั่วไป</li>
+      <li>มีอาหาร/งบประมาณ หรือแขกภายนอก → เพิ่มความเห็นงานรับรอง/อาหาร</li>
+      <li>เมื่อทุกงานย่อยปิด + ผู้จองยืนยัน (หรือครบกำหนด 3 วัน) → DONE</li>
+    </ul></div>
+  </div>
+</div></section>
+
+<section class="band" id="gate" style="background:var(--card)"><div class="wrap">
+  <h2>ตรวจก่อนอนุมัติ: ด่าน READY_FOR_APPROVAL คำนวณในฐานข้อมูลทุกครั้ง ผลจากหน้าเว็บไม่มีผล</h2>
+  <div class="grid2">
+    <div><h3>ช่วงเวลาที่ตรวจ</h3>
+      <p>เวลาที่จองจริงในระบบ = <b>เริ่มจัดสถานที่</b> ถึง <b>เก็บเสร็จ</b> ไม่ใช่แค่เวลากิจกรรม ค่าเริ่มต้นมาจากห้อง (เช่น จัด 90 นาที เก็บ 60 นาที) และฝ่ายปรับได้ตอนให้ความเห็น</p>
+      <p class="small">ตัวอย่าง: กิจกรรม 08:00–12:00 จัดตั้งแต่ 06:30 เก็บถึง 13:00 → ระบบตรวจทั้ง 06:30–13:00</p>
+      <h3>ผลตรวจต่อทรัพยากร</h3>
+      <p><span class="tag t-ok">AVAILABLE</span> <span class="tag t-bad">CONFLICT</span> <span class="tag t-bad">INSUFFICIENT</span> <span class="tag t-warn">PENDING_CHECK</span> <span class="tag t-info">ALTERNATIVE_AVAILABLE</span> <span class="tag t-mut">UNAVAILABLE</span></p>
+      <p>CONFLICT / INSUFFICIENT / UNAVAILABLE เป็นปัญหาบังคับ: ปุ่มอนุมัติปกติใช้ไม่ได้ ระบบเสนอห้องอื่น เวลาอื่น หรืออุปกรณ์ทดแทน</p>
+    </div>
+    <div><h3>ตรวจ 4 กลุ่ม</h3><div class="scroll"><table class="stack"><thead><tr><th>กลุ่ม</th><th>วิธีตรวจ (ในฐานข้อมูล)</th></tr></thead><tbody>
+      <tr><td>ห้อง/สถานที่</td><td>ช่วงเวลา (รวมจัด/เก็บ) ทับ hold อื่น · ความจุ vs จำนวนคน · ชั่วโมงเปิด · คาบเรียนใน tt_slots ถ้าห้องใช้สอน · ห้องงดใช้/ซ่อมอยู่</td></tr>
+      <tr><td>อุปกรณ์</td><td>จำนวนทั้งหมด − ซ่อม/งดใช้ − ที่ถูกจองในช่วงทับ ≥ จำนวนที่ขอ · ไม่พอ → แนะนำรายการทดแทนในหมวดเดียวกัน</td></tr>
+      <tr><td>บุคลากร</td><td>คนที่ถูกมอบหมาย/ประมาณการต่อฝ่าย vs คนของฝ่ายที่ไม่มีงานทับช่วงนั้น · ทับ → เสนอคนแทน</td></tr>
+      <tr><td>เวลาเตรียม</td><td>ส่งคำขอล่วงหน้า <b>อย่างน้อย 7 วัน และไม่เกิน 30 วัน</b> ก่อนวันกิจกรรม (ค่าที่เจ้าของกำหนด แก้ได้ในการตั้งค่า)</td></tr>
+    </tbody></table></div></div>
+  </div>
+  <h3>ด่านผ่านเมื่อ (ทุกข้อ ตั้งค่าได้ว่าบังคับหรือไม่)</h3>
+  <ul class="tight"><li>ข้อมูลกิจกรรมครบ</li><li>ตรวจห้อง อุปกรณ์ บุคลากร เวลาเตรียม ครบและไม่มีปัญหาบังคับ</li><li>ฝ่ายที่การตั้งค่ากำหนดให้ความเห็นครบตาม <code>check_version</code> ปัจจุบัน</li><li>ไม่มีความเสี่ยงระดับ "สูง" ที่ยังเปิดอยู่</li></ul>
+  <div class="note">กันจองพร้อมกัน: ตอนอนุมัติ ฟังก์ชันล็อกคำขอ (<code>for update</code>) และอุปกรณ์ที่เกี่ยวข้อง (advisory lock) แล้ว <b>ตรวจซ้ำทั้งหมด</b> ก่อนเปลี่ยน hold เป็น confirmed · ห้องใช้ exclusion constraint <code>(room_id WITH =, span WITH &amp;&amp;)</code> เฉพาะ hold ที่ confirmed ฐานข้อมูลจึงปฏิเสธเองแม้สองคนกดพร้อมกัน</div>
+  <div class="note warn">แก้ วัน เวลา ห้อง จำนวนคน หรือรายการทรัพยากร → <code>check_version</code> +1 → ความเห็นเดิมทั้งหมดหมดอายุ สถานะกลับ PENDING_REVIEW และแจ้งทุกฝ่าย · ถ้าแก้หลังอนุมัติ hold ที่ confirmed ถูกคืนเป็น tentative จนอนุมัติใหม่</div>
+</div></section>
+
+<section class="band" id="dict"><div class="wrap">
+  <h2>Data Dictionary: 16 ตารางใหม่ คีย์ ความสัมพันธ์ และข้อบังคับสำคัญ</h2>
+  <p class="small">ทุกตาราง: RLS เปิด · สิทธิ์ authenticated อ่านอย่างเดียว (ตามนโยบาย) · เขียนผ่าน RPC เท่านั้น · trigger <code>zz_readonly_guard</code> (บัญชีผู้บริหารอ่านอย่างเดียว) · <code>created_at</code>/<code>updated_at</code> ทุกตาราง</p>
+  <details open><summary>คำขอและบริการ</summary><div class="scroll"><table class="stack"><thead><tr><th>ตาราง</th><th>คอลัมน์หลัก</th><th>คีย์ / ข้อบังคับ</th></tr></thead><tbody>
+    <tr><td>svc_bookings</td><td>id uuid · doc_no (EV-2569-0012) · requester_id · title · unit (กลุ่มงาน) · starts_at · ends_at · setup_min · teardown_min · room_id · place_text · attendees · detail · note · est_budget · status · check_version · approved_by/at · cancel_note · log</td><td>PK id · doc_no unique · FK requester → profiles · ends &gt; starts · attendees 1–5000 · status ∈ 11 ค่า · index (status), (starts_at), (requester_id)</td></tr>
+    <tr><td>svc_booking_services</td><td>id · booking_id · kind (room, sound, screen, projector, mic, camera, video, tables, stage, cleaning, reception, catering) · unit · qty · detail jsonb (ผัง/เมนู/จำนวนชุด) · est_cost · review_state</td><td>FK booking (cascade) · unique (booking, kind) · detail ตรวจรูปแบบตาม kind ใน RPC</td></tr>
+    <tr><td>svc_holds</td><td>id · booking_id · room_id หรือ equipment_id · qty · span tstzrange (รวมจัด/เก็บ) · state (tentative, confirmed, released)</td><td>CHECK มีอย่างใดอย่างหนึ่ง · EXCLUDE USING gist (room_id =, span &amp;&amp;) WHERE state='confirmed' · index gist(span)</td></tr>
+    <tr><td>svc_guests</td><td>id · booking_id · name · org · role (แขก/วิทยากร) · needs (ที่จอด, ของที่ระลึก) · arrive_at</td><td>FK booking · ชื่อ ≤ 120 ตัว · เห็นเฉพาะผู้จอง/ฝ่ายรับรอง/ผู้อนุมัติ</td></tr>
+  </tbody></table></div></details>
+  <details><summary>ทรัพยากรและการตั้งค่า</summary><div class="scroll"><table class="stack"><thead><tr><th>ตาราง</th><th>คอลัมน์หลัก</th><th>คีย์ / ข้อบังคับ</th></tr></thead><tbody>
+    <tr><td>svc_rooms</td><td>id · code · name · building · capacity · layouts (theater/classroom/U) · setup_min · teardown_min · open_rule jsonb · tt_place · sv_room_code · keeper_unit · photos · active</td><td>code unique · capacity &gt; 0 · tt_place ใช้ตรวจคาบเรียน</td></tr>
+    <tr><td>svc_equipment_cats · svc_equipment</td><td>หมวด · ชื่อ · หน่วย · total_qty · out_of_service_qty · owner_unit · substitute_of · active</td><td>out_of_service ≤ total · อุปกรณ์ทดแทนอ้างหมวดเดียวกัน</td></tr>
+    <tr><td>svc_roles</td><td>user_id · unit · role (staff, lead, reviewer, approver, override)</td><td>PK (user, unit, role) · FK profiles · เปลี่ยนได้เฉพาะผู้ดูแล TK-ONE</td></tr>
+    <tr><td>svc_settings</td><td>key · value jsonb (min_days_ahead = 7, max_days_ahead = 30, open_hours, default buffers, required_reviews ต่อชนิด/ขนาด, approver_rule, gate_items, done_rule)</td><td>แก้ผ่าน RPC ของผู้ดูแล · ทุกการแก้ลง svc_audit</td></tr>
+  </tbody></table></div></details>
+  <details><summary>ตรวจ อนุมัติ งาน และหลักฐาน</summary><div class="scroll"><table class="stack"><thead><tr><th>ตาราง</th><th>คอลัมน์หลัก</th><th>คีย์ / ข้อบังคับ</th></tr></thead><tbody>
+    <tr><td>svc_checks</td><td>booking_id · check_version · resource (room/equipment/staff/lead_time) · ref_id · result (6 ค่า) · detail · alternatives jsonb · at</td><td>เขียนโดยฟังก์ชันตรวจเท่านั้น · อันล่าสุดต่อ version ใช้ในด่าน</td></tr>
+    <tr><td>svc_reviews</td><td>booking_id · unit · check_version · readiness (ready, ready_if, not_ready) · answers jsonb (Pre-Approval Checklist) · staff_needed · prep_min · risks jsonb · note · by/at</td><td>unique (booking, unit, check_version) · version ไม่ตรง = หมดอายุ</td></tr>
+    <tr><td>svc_tasks</td><td>id · booking_id · service_id · unit · title · due_from · due_to · status (todo, doing, review, done, returned) · lead_id</td><td>สร้างตอนอนุมัติ ในธุรกรรมเดียวกัน</td></tr>
+    <tr><td>svc_task_people</td><td>task_id · user_id · span</td><td>ใช้ตรวจคนทับเวลา · index gist(span)</td></tr>
+    <tr><td>svc_task_checks</td><td>task_id · item (ทำความสะอาด จัดโต๊ะ ตรวจไฟ ตรวจแอร์ ระบบเสียง …) · state · by · at · note</td><td>ปิดงานได้เมื่อรายการบังคับครบ + มีภาพหลังงานตามตั้งค่า</td></tr>
+    <tr><td>svc_files</td><td>id · booking_id · task_id · check_id · kind (photo, document) · phase (site_before, sample, layout, during, after, doc) · path · caption · by</td><td>path ต้องอยู่ในโฟลเดอร์ของคำขอนั้นและเป็นของผู้อัปโหลด · สำเนาเข้า Drive</td></tr>
+    <tr><td>svc_audit</td><td>id · booking_id · task_id · action · from_status · to_status · reason · override bool · actor_id · actor_name · at · payload</td><td>insert ผ่านฟังก์ชันเท่านั้น · ไม่มีสิทธิ์ update/delete ใดๆ</td></tr>
+  </tbody></table></div></details>
+</div></section>
+
+<section class="band" id="security" style="background:var(--card)"><div class="wrap">
+  <h2>ความปลอดภัย: ฐานข้อมูลตัดสินทุกสิทธิ์ หน้าเว็บซ่อนปุ่มเพื่อความสวยงามเท่านั้น</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>ภัย</th><th>วิธีป้องกันในระบบนี้</th></tr></thead><tbody>
+    <tr><td>อ่านข้อมูลคนอื่น / ข้ามฝ่าย (IDOR)</td><td>RLS: ผู้จองเห็นของตัวเอง · ฝ่ายเห็นเฉพาะคำขอที่มีบริการของฝ่ายตน · ผู้อนุมัติ/ผู้ดูแลเห็นทั้งหมด · ปฏิทินสาธารณะผ่านฟังก์ชันที่ส่งเฉพาะ ห้อง-เวลา-ชื่อกิจกรรม</td></tr>
+    <tr><td>ยกระดับสิทธิ์</td><td>svc_roles แก้ได้ผ่าน RPC ของผู้ดูแล TK-ONE เท่านั้น · profiles.role แก้เองไม่ได้ (ของเดิม)</td></tr>
+    <tr><td>ปลอมการอนุมัติ / ข้ามด่าน</td><td>อนุมัติผ่าน <code>svc_decide()</code> ที่ตรวจบทบาท ตรวจด่านใหม่ในธุรกรรม · override ต้องมีบทบาท override + เหตุผล ≥ 10 ตัว · ผู้จองอนุมัติคำขอตัวเองไม่ได้</td></tr>
+    <tr><td>เชื่อค่าจากหน้าเว็บ</td><td>ผลตรวจ สถานะ จำนวนคงเหลือ เลขที่ เวลาจัด/เก็บ คำนวณในฐานข้อมูล · หน้าเว็บส่งได้แค่ข้อมูลคำขอและความเห็น</td></tr>
+    <tr><td>จองซ้อนพร้อมกัน (race)</td><td>exclusion constraint ห้อง + advisory lock อุปกรณ์ + ตรวจซ้ำในธุรกรรมอนุมัติ</td></tr>
+    <tr><td>SQL injection</td><td>ใช้ PostgREST/RPC แบบพารามิเตอร์ · ไม่มี SQL ประกอบสตริง · ฟังก์ชัน <code>search_path=''</code></td></tr>
+    <tr><td>XSS</td><td>ข้อความทุกช่องผ่าน <code>esc()</code> ก่อนใส่หน้า · ไม่ใช้ innerHTML กับข้อมูลดิบ</td></tr>
+    <tr><td>CSRF</td><td>ใช้ JWT ใน header (ไม่ใช่ cookie) ฟอร์มจากเว็บอื่นส่งในนามผู้ใช้ไม่ได้</td></tr>
+    <tr><td>ไฟล์/ภาพรั่ว</td><td>bucket private · ลิงก์ชั่วคราว · อัปโหลดได้เฉพาะโฟลเดอร์คำขอที่มีสิทธิ์ · ภาพ 5 MB JPEG/PNG · เอกสาร PDF 10 MB</td></tr>
+    <tr><td>ข้อมูลส่วนบุคคล</td><td>ชื่อแขก/เบอร์โทรเห็นเฉพาะผู้เกี่ยวข้อง · แจ้งเตือนไม่ใส่ชื่อบุคคล · ไม่มีข้อมูลนักเรียน</td></tr>
+    <tr><td>กุญแจลับ</td><td>เว็บมีแค่ publishable key · service role อยู่ใน edge function เท่านั้น</td></tr>
+    <tr><td>ตรวจย้อนหลัง</td><td>svc_audit ทุกการเปลี่ยนสถานะ ความเห็น override การแก้ตั้งค่า (ใคร เมื่อไร เหตุผล)</td></tr>
+  </tbody></table></div>
+  <p>ทดสอบ: สคริปต์ตรวจความปลอดภัยเดิม + ส่วนใหม่ทดสอบในธุรกรรมที่ย้อนกลับ ครอบคลุม ผู้จองอ่านของคนอื่น · ฝ่ายอ่านข้ามฝ่าย · ครูอนุมัติเอง · override ไม่มีเหตุผล · จองห้องซ้อนสองธุรกรรมพร้อมกัน · อุปกรณ์เกิน · แก้เวลาแล้วความเห็นเดิมยังใช้ได้หรือไม่ · anon เรียกไม่ได้</p>
+</div></section>
+
+<section class="band" id="proto"><div class="wrap">
+  <h2>UI Prototype: กดเมนูซ้ายเพื่อลองหน้าจอหลัก 5 หน้า (ข้อมูลตัวอย่าง)</h2>
+  <p class="small">ข้อมูลในต้นแบบเป็นตัวอย่างสมมุติทั้งหมด ชื่อคนและเลขที่ไม่ใช่ของจริง · หน้าจริงใช้ CSS และส่วนประกอบของ TK-ONE SERVICE</p>
+  <div class="app">
+    <div class="side" role="tablist" aria-label="หน้าจอต้นแบบ">
+      <div class="brand"><i>TK</i><div><b>TK-ONE SERVICE</b><small>กลุ่มบริหารงานทั่วไป</small></div></div>
+      <div class="gh">บริการกิจกรรม</div>
+      <button role="tab" data-s="form">ขอใช้บริการ</button>
+      <button role="tab" data-s="review" class="on">ตรวจก่อนอนุมัติ</button>
+      <button role="tab" data-s="cal">ปฏิทินห้อง/ทรัพยากร</button>
+      <button role="tab" data-s="task">งานของฝ่าย</button>
+      <button role="tab" data-s="over">ภาพรวมกิจกรรม</button>
+    </div>
+    <div>
+      <!-- 1 form -->
+      <div class="scr" id="s-form"><div class="top"><h3>ขอใช้บริการกิจกรรม</h3><span class="tag t-mut">ร่าง</span></div>
+        <form class="pc" id="pf" onsubmit="return false">
+          <div class="f"><label for="pt">ชื่อกิจกรรม *</label><input id="pt" value="อบรมการใช้ AI เพื่อการสอน"></div>
+          <div class="row2"><div class="f"><label for="pd">วันที่ * <span class="small">(จองได้ 7–30 วันล่วงหน้า)</span></label><input id="pd" type="date"></div><div class="f"><label for="ps">เริ่ม *</label><input id="ps" type="time" value="08:00"></div><div class="f"><label for="pe">สิ้นสุด *</label><input id="pe" type="time" value="12:00"></div></div>
+          <div class="row2"><div class="f"><label for="pr">สถานที่ *</label><select id="pr"><option value="400">หอประชุมอินทนิลฮอล</option><option value="80" selected>ห้องประชุมพลอยอินทนิล</option><option value="40">ห้องประชุมเพชรอินทนิล</option><option value="30">ห้องประชุมแก้วอินทนิล</option><option value="1000">TK Dome</option></select></div><div class="f"><label for="pn">จำนวนผู้เข้าร่วม *</label><input id="pn" type="number" min="1" value="60"></div></div>
+          <div class="f"><label>บริการเสริม</label><div class="chips" id="pchips">
+            <label><input type="checkbox" checked>เครื่องเสียง</label><label><input type="checkbox" checked>โปรเจกเตอร์</label><label><input type="checkbox">จอภาพ</label><label><input type="checkbox" checked>ไมโครโฟน 4</label><label><input type="checkbox">ถ่ายภาพ</label><label><input type="checkbox" checked>จัดโต๊ะเก้าอี้</label><label><input type="checkbox">เวที</label><label><input type="checkbox">ทำความสะอาด</label><label><input type="checkbox">รับรองแขก</label><label><input type="checkbox" checked>อาหารว่าง</label></div></div>
+          <div class="f"><label for="pdet">รายละเอียด / หมายเหตุ</label><textarea id="pdet" rows="2">วิทยากรภายนอก 1 ท่าน ต้องการจอสองฝั่ง</textarea></div>
+          <div class="f"><label>เอกสารแนบ / ภาพตัวอย่างการจัด</label><input type="file" multiple aria-label="แนบไฟล์"></div>
+          <div class="pc" style="margin:0 0 10px" aria-live="polite"><b>ตรวจเบื้องต้นทันที (ระบบตรวจซ้ำตอนส่ง)</b><div id="pchk" class="small"></div></div>
+          <div class="acts"><button class="btn">บันทึกร่าง</button><button class="btn pri" type="button" data-go="review">ส่งคำขอ</button></div>
+        </form></div>
+      <!-- 2 review -->
+      <div class="scr on" id="s-review">
+        <div class="top"><h3>EV-2570-0012 · อบรมการใช้ AI เพื่อการสอน</h3><span class="tag t-warn">PENDING_REVIEW</span><span class="small">14 ม.ค. 2570 · 08:00–12:00 · ห้องประชุมพลอยอินทนิล · 60 คน</span></div>
+        <div class="grid2">
+          <div class="pc"><h4>ด่านก่อนอนุมัติ</h4><div class="meter" aria-label="ผ่าน 5 จาก 7"><i style="width:71%"></i></div><p class="small">ผ่าน 5 / 7 ข้อ · มีปัญหาบังคับ 1 ข้อ</p>
+            <ul class="gate" id="gl"></ul></div>
+          <div class="pc"><h4>ห้องประชุมพลอยอินทนิล วันนั้น (รวมเวลาจัด/เก็บ)</h4><div class="tl" id="tl"></div><p class="small">สีเข้ม = กิจกรรม · สีอ่อน = จัด/เก็บ · แดง = ทับคำขออื่น</p>
+            <p><b>ข้อเสนอ:</b> <u>หอประชุมอินทนิลฮอล</u> ว่างทั้งช่วง (ALTERNATIVE) · ห้องประชุมเพชรอินทนิลเล็กไป (40 คน) · <u>เลื่อนเริ่ม 08:30</u> หรือ <u>ลดเวลาจัดเหลือ 60 นาที</u> จะไม่ทับ</p></div>
+        </div>
+        <div class="pc"><h4>ผลตรวจทรัพยากร</h4><div class="scroll"><table class="stack"><thead><tr><th>รายการ</th><th>ขอ</th><th>ผล</th><th>รายละเอียด / ทางเลือก</th></tr></thead><tbody id="rt"></tbody></table></div></div>
+        <div class="grid2">
+          <div class="pc"><h4>ความเห็นฝ่าย</h4><div class="scroll"><table class="stack"><thead><tr><th>ฝ่าย</th><th>ความพร้อม</th><th>คน / เวลาเตรียม</th><th>ความเห็น</th></tr></thead><tbody>
+            <tr><td>อาคารสถานที่</td><td><span class="tag t-ok">พร้อม</span></td><td>3 คน · 90 นาที</td><td>จัดแบบห้องเรียน 60 ที่ ใช้โต๊ะพับ 30 ตัว</td></tr>
+            <tr><td>โสตฯ</td><td><span class="tag t-warn">พร้อมถ้า…</span></td><td>1 คน · 30 นาที</td><td>ไมค์ไร้สายเหลือ 2 ใช้ไมค์สาย 2 แทน</td></tr>
+            <tr><td>อาหาร</td><td><span class="tag t-mut">รอความเห็น</span></td><td>—</td><td>—</td></tr></tbody></table></div></div>
+          <div class="pc"><h4>งบประมาณและความเสี่ยง</h4><p>อาหารว่าง 60 ชุด × 35 บาท ≈ <b>2,100 บาท</b></p><ul class="tight"><li><span class="tag t-bad">สูง</span> ห้องทับเวลา 07:00–08:00 (จัดสถานที่ชนประชุมครู)</li><li><span class="tag t-warn">กลาง</span> ไมค์ไร้สายไม่พอ ใช้ไมค์สายแทน</li><li><span class="tag t-warn">กลาง</span> งานอาหารยังไม่ให้ความเห็น</li></ul></div>
+        </div>
+        <div class="pc"><div class="acts"><button class="btn ok" id="bApprove" disabled title="ยังมีปัญหาบังคับ">อนุมัติ</button><button class="btn bad">ไม่อนุมัติ</button><button class="btn">ส่งกลับแก้ไข</button><button class="btn">ขอข้อมูลเพิ่มเติม</button><button class="btn">เปลี่ยนเงื่อนไขบริการ</button><button class="btn" id="bOver">อนุมัติแบบข้อยกเว้น…</button></div>
+          <p class="small">ปุ่มอนุมัติใช้ไม่ได้จนกว่าด่านผ่าน · อนุมัติแบบข้อยกเว้นเฉพาะผู้มีสิทธิ์ override ต้องเขียนเหตุผล</p></div>
+      </div>
+      <!-- 3 calendar -->
+      <div class="scr" id="s-cal"><div class="top"><h3>ปฏิทินห้อง · 11–15 ม.ค. 2570</h3><span class="small">เห็นทุกคน: ห้อง เวลา ชื่อกิจกรรม (ไม่แสดงรายละเอียดส่วนตัว)</span></div>
+        <div class="cal" id="cal"></div><p class="small">น้ำเงิน = อนุมัติแล้ว · ส้ม = รออนุมัติ (จองไว้ชั่วคราว) · เทา = คาบเรียนจากตารางสอน</p></div>
+      <!-- 4 task -->
+      <div class="scr" id="s-task"><div class="top"><h3>งานอาคารสถานที่ · EV-2570-0012</h3><span class="tag t-info">กำลังทำ</span><span class="small">14 ม.ค. 06:30–08:00 · หัวหน้างาน: ผู้ใช้ตัวอย่าง ก</span></div>
+        <div class="pc"><h4>ภาพอ้างอิงก่อนดำเนินงาน</h4><div class="ph"><span>สถานที่</span><span>ตัวอย่าง</span><span>ผังจัด</span></div></div>
+        <div class="pc"><h4>Execution checklist</h4><div id="ck"></div>
+          <div class="acts" style="margin-top:12px"><button class="btn">ส่งกลับให้แก้</button><button class="btn">แจ้งซ่อม (เปิดคำร้องแจ้งซ่อม)</button><button class="btn ok" id="bDone" disabled>ยืนยันจัดเตรียมเสร็จ</button></div>
+          <p class="small">ปิดงานได้เมื่อรายการบังคับครบและมีภาพหลังดำเนินงานอย่างน้อย 1 รูป</p></div></div>
+      <!-- 5 overview -->
+      <div class="scr" id="s-over"><div class="top"><h3>ภาพรวมกิจกรรม EV-2570-0012</h3><span class="tag t-ok">APPROVED</span></div>
+        <div class="grid2"><div class="pc"><h4>ความคืบหน้าแต่ละฝ่าย</h4><div id="prog"></div></div>
+          <div class="pc"><h4>รายละเอียด</h4><p>14 ม.ค. 2570 · 08:00–12:00 (จัด 06:30 · เก็บถึง 13:00)<br>ห้องประชุมพลอยอินทนิล · 60 คน · งบประมาณ ≈ 2,100 บาท</p><p class="small">ผู้จองเห็นภาพหลังงาน สถานะ และประวัติของคำขอตัวเอง · ยกเลิกได้ (แจ้งทุกฝ่ายอัตโนมัติ)</p></div></div>
+        <div class="pc"><h4>ประวัติ (audit)</h4><ul class="tight small"><li>2 ม.ค. 09:12 ส่งคำขอ (ล่วงหน้า 12 วัน) · ตรวจอัตโนมัติ (version 1)</li><li>2 ม.ค. 13:40 อาคารสถานที่ให้ความเห็น: พร้อม</li><li>3 ม.ค. 10:05 ผู้จองเลื่อนเริ่ม 08:30 → version 2 ความเห็นเดิมหมดอายุ</li><li>3 ม.ค. 15:20 ผ่านด่าน READY_FOR_APPROVAL</li><li>5 ม.ค. 08:02 อนุมัติ · สร้างงานย่อย 3 งาน</li></ul></div></div>
+    </div>
+  </div>
+  <dialog class="dlg" id="dOver"><form method="dialog"><h4>อนุมัติแบบข้อยกเว้น</h4><p class="small">ปัญหาบังคับที่ยังเปิด: ห้องทับเวลา 07:00–08:00 · บันทึกเหตุผลลงประวัติถาวร</p><div class="f"><label for="ov">เหตุผล (อย่างน้อย 10 ตัวอักษร) *</label><textarea id="ov" rows="3"></textarea></div><div class="acts"><button class="btn" value="no">ยกเลิก</button><button class="btn pri" id="ovOk" value="ok" disabled>อนุมัติพร้อมเหตุผล</button></div></form></dialog>
+</div></section>
+
+<section class="band" id="adr" style="background:var(--card)"><div class="wrap">
+  <h2>การตัดสินใจหลัก (ADR) ที่ขอให้รับรอง</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>#</th><th>ตัดสินใจ</th><th>เหตุผล</th><th>ผลที่ยอมรับ</th></tr></thead><tbody>
+    <tr><td>ADR-01</td><td>เป็นโมดูลในเว็บ TK-ONE SERVICE + ฐานข้อมูลเดิม</td><td>บัญชี แจ้งเตือน ไฟล์ ใช้ร่วมได้ทันที</td><td>โค้ดแยกไฟล์ js/svc.js เพื่อไม่กระทบแจ้งซ่อม</td></tr>
+    <tr><td>ADR-02</td><td>สิทธิ์ใน svc_roles (ฝ่าย × บทบาท) ผู้ดูแล = admin ของ TK-ONE</td><td>ไม่แตะสิทธิ์ Student Life · หนึ่งคนอยู่ได้หลายฝ่าย</td><td>ผู้ดูแลต้องตั้งคนให้ครบทุกฝ่ายก่อนเปิดใช้</td></tr>
+    <tr><td>ADR-03</td><td>ห้องที่จองได้อยู่ใน svc_rooms ใหม่ อ้าง sv_rooms/tt_place ได้</td><td>sv_rooms เป็นของระบบตรวจห้อง ไม่มีความจุ/เวลาเปิด</td><td>ต้องกรอกห้องประชุม/โดมครั้งแรก</td></tr>
+    <tr><td>ADR-04</td><td>อุปกรณ์ยืม-คืนเป็น svc_equipment · คลังพัสดุเดิมใช้เฉพาะแจ้งซ่อม ไม่เชื่อมกับระบบนี้ (เจ้าของยืนยัน)</td><td>ของยืมต้องนับตามเวลา ของสิ้นเปลืองนับตามยอดคงเหลือ · แยกงานให้ชัด</td><td>ต้องกรอกรายการอุปกรณ์โสตฯ ครั้งแรก</td></tr>
+    <tr><td>ADR-05</td><td>กันซ้อนด้วย exclusion constraint + advisory lock + ตรวจซ้ำตอนอนุมัติ</td><td>กันได้แม้กดพร้อมกัน ไม่พึ่งหน้าเว็บ</td><td>ต้องเปิด extension btree_gist</td></tr>
+    <tr><td>ADR-06</td><td>ตรวจห้อง/อุปกรณ์ตอน "ส่ง" แต่จองจริง (confirmed) ตอน "อนุมัติ"</td><td>คำขอที่ยังไม่อนุมัติไม่ควรกันห้องคนอื่นตลอดไป</td><td>คำขอที่ส่งก่อนไม่ได้สิทธิ์ก่อนอัตโนมัติ ผู้อนุมัติเห็นคำขอที่ทับกันในหน้าตรวจ</td></tr>
+    <tr><td>ADR-07</td><td>รายละเอียดจัดสถานที่/อาหาร เก็บ jsonb ในบริการ ไม่แยกตาราง</td><td>ชนิดบริการเพิ่มได้จากตั้งค่า ไม่ต้องแก้ฐานข้อมูล</td><td>ตรวจรูปแบบ jsonb ใน RPC ทุกครั้ง</td></tr>
+    <tr><td>ADR-08</td><td>แจ้งเตือนผ่าน push_notify/notices เดิม · ไฟล์ bucket ใหม่ + สำเนา Drive</td><td>ตามกฎโรงเรียนที่ใช้อยู่ทุกแอป</td><td>ข้อความแจ้งเตือนไม่ใส่ชื่อบุคคล</td></tr>
+  </tbody></table></div>
+</div></section>
+
+<section class="band" id="plan"><div class="wrap">
+  <h2>แผนพัฒนา: ส่งมอบเป็น 3 ระยะ แต่ละระยะใช้งานได้จริงและไม่กระทบแจ้งซ่อม/คลังพัสดุ</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>ระยะ</th><th>ขอบเขต</th><th>พร้อมใช้เมื่อ</th></tr></thead><tbody>
+    <tr><td>A</td><td>ห้อง อุปกรณ์ ฝ่าย สิทธิ์ ตั้งค่า · แบบฟอร์มคำขอ · ตรวจทรัพยากร 4 กลุ่ม · ความเห็นฝ่าย · หน้าตรวจก่อนอนุมัติ · อนุมัติ/ข้อยกเว้น · ปฏิทิน · แจ้งเตือน · audit</td><td>จองห้อง+อุปกรณ์ได้ครบวงจร ไม่มีจองซ้อน</td></tr>
+    <tr><td>B</td><td>สร้างงานย่อยอัตโนมัติ · มอบหมายคน (ตรวจคนทับ/เสนอคนแทน) · checklist · ภาพ 5 ระยะ · ส่งงานกลับ · ปิดงานหลักอัตโนมัติ · แก้หลังอนุมัติ = ตรวจใหม่</td><td>ฝ่ายทำงานและส่งหลักฐานในระบบ</td></tr>
+    <tr><td>C</td><td>แจ้งซ่อมจากงานย่อย (คอลัมน์อ้างอิงใน repair_requests — ขออนุญาตก่อน) · รายงาน/สถิติ · คู่มือ + คลังคำถาม · <b>ไม่เชื่อมคลังพัสดุ</b></td><td>พบของเสียระหว่างจัดงาน ส่งเข้าแจ้งซ่อมได้ทันที</td></tr>
+  </tbody></table></div>
+  <p>ทุกระยะ: migration + ไฟล์ย้อนกลับ · ทดสอบสิทธิ์ทุกบทบาทในธุรกรรมที่ย้อนกลับ · ทดสอบหน้าจอ 375 / 768 / 1280 px · ไม่แก้หรือลบข้อมูลเดิม</p>
+</div></section>
+
+<section class="band" id="ask" style="background:var(--card)"><div class="wrap">
+  <h2>ขอให้ยืนยันก่อนเริ่มระยะ A</h2>
+  <div class="card" style="margin-bottom:14px"><h4>ได้รับคำตอบแล้ว (8 ธ.ค. 2569)</h4><ul class="tight">
+    <li>คลังพัสดุใช้เฉพาะงานแจ้งซ่อม ไม่รวมกับระบบนี้ → ตัดการเบิกพัสดุออกจากทุกระยะ</li>
+    <li>ห้องที่จองได้ 5 แห่ง: หอประชุมอินทนิลฮอล · ห้องประชุมพลอยอินทนิล · ห้องประชุมเพชรอินทนิล · ห้องประชุมแก้วอินทนิล · TK Dome</li>
+    <li>จองล่วงหน้าอย่างน้อย 7 วัน และมากสุด 30 วัน (ฐานข้อมูลตรวจเอง แก้ได้ในการตั้งค่า)</li>
+    <li>ครูและบุคลากรเท่านั้น: บัญชีนักเรียน/ผู้ปกครองเรียกฟังก์ชันจองไม่ได้ (ตรวจด้วย is_staff ในฐานข้อมูล)</li>
+  </ul></div>
+  <ol>
+    <li>รับรอง ADR-01 ถึง ADR-08 (หรือบอกข้อที่ไม่เห็นด้วย)</li>
+    <li>ความจุของแต่ละห้อง ผู้ดูแลห้อง และเวลาเปิดให้ใช้ (ถ้ายังไม่มี จะเปิดให้ผู้ดูแลกรอกในหน้าตั้งค่าห้องเอง) · TK Dome คือ "โดม" ในตารางสอนใช่ไหม (ถ้าใช่ จะตรวจชนกับคาบเรียนให้)</li>
+    <li>ฝ่ายและผู้รับผิดชอบ: ห้องประชุม · อาคารสถานที่ · โสตฯ · รับรอง · อาหาร · ถ่ายภาพ/วิดีโอ (ใครเป็นหัวหน้า ใครเป็นเจ้าหน้าที่) — ตั้งในหน้าสิทธิ์ภายหลังได้</li>
+    <li>กฎอนุมัติตามขนาดงาน (ตัวอย่างในหัวข้อ Workflow ใช้ได้ไหม) และใครมีสิทธิ์อนุมัติแบบข้อยกเว้น</li>
+  </ol>
+  <div class="note">เมื่อยืนยันแล้ว จะเริ่มระยะ A ด้วย migration ตาราง svc_* (ยังไม่มีข้อมูลจริง) แล้วทยอยหน้าจอตามลำดับในต้นแบบ</div>
+</div></section>
+
+<script>
+{
+const $=(s)=>document.querySelector(s);
+const tabs=[...document.querySelectorAll('.side [data-s]')];
+const show=(id)=>{tabs.forEach(b=>{const on=b.dataset.s===id;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id==='s-'+id))};
+tabs.forEach(b=>b.addEventListener('click',()=>show(b.dataset.s)));
+document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.go)));
+const G=[['ok','ข้อมูลกิจกรรมครบ'],['ok','ความจุห้อง 80 ≥ 60 คน'],['bad','ห้องว่างตลอดช่วงจัด–เก็บ: ทับ 07:00–08:00'],['ok','อุปกรณ์พอ (มีของทดแทน)'],['ok','บุคลากรอาคารสถานที่ว่าง 3 คน'],['warn','ความเห็นงานอาหารยังไม่มา'],['ok','ส่งล่วงหน้าตามกำหนด']];
+const col={ok:'#1f9d55',bad:'#d0342c',warn:'#c98a00'};
+$("#gl").innerHTML=G.map(([k,t])=>`<li><span class="dot" style="background:${col[k]}"></span><span>${t}</span></li>`).join('');
+const R=[['ห้องประชุมพลอยอินทนิล','06:30–13:00','CONFLICT','t-bad','ทับ "ประชุมครูประจำเดือน" 07:00–08:00 · เลื่อนเริ่ม 08:30 หรือลดเวลาจัด'],['ไมโครโฟนไร้สาย','4','ALTERNATIVE_AVAILABLE','t-info','ว่าง 2 · ใช้ไมค์สาย 2 แทน'],['โปรเจกเตอร์','1','AVAILABLE','t-ok','ว่าง 3'],['เครื่องเสียงชุดเล็ก','1','AVAILABLE','t-ok',''],['บุคลากรอาคารสถานที่','3 คน','AVAILABLE','t-ok','ว่าง 4 คนช่วงนั้น'],['อาหารว่าง','60 ชุด','PENDING_CHECK','t-warn','รองานอาหารยืนยัน']];
+$('#rt').innerHTML=R.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td><span class="tag ${r[3]}">${r[2]}</span></td><td>${r[4]}</td></tr>`).join('');
+const tl=$('#tl'),h0=6,h1=14,x=(h)=>((h-h0)/(h1-h0)*100)+'%',w=(a,b)=>((b-a)/(h1-h0)*100)+'%';
+tl.innerHTML=[7,9,11,13].map(h=>`<span class="h" style="left:${x(h)}">${String(h).padStart(2,'0')}:00</span>`).join('')
+ +`<span class="b" style="left:${x(6.5)};width:${w(6.5,8)};background:#7fa3f5">จัด</span><span class="b" style="left:${x(8)};width:${w(8,12)};background:#111770">กิจกรรม</span><span class="b" style="left:${x(12)};width:${w(12,13)};background:#7fa3f5">เก็บ</span><span class="b" style="left:${x(7)};width:${w(7,8)};top:50px;height:18px;background:#d0342c">ประชุมครู</span>`;
+const days=['จ. 11','อ. 12','พ. 13','พฤ. 14','ศ. 15'],rooms=['อินทนิลฮอล','พลอยอินทนิล','เพชรอินทนิล','แก้วอินทนิล','TK Dome'];
+const E={'0-0':[['b','09:00 สภานักเรียน']],'1-3':[['b','07:00 ประชุมครู'],['o','06:30 อบรม AI (รอ)']],'3-1':[['b','13:00 กลุ่มสาระฯ']],'2-2':[['b','10:00 ประชุมกลุ่มสาระฯ']],'4-2':[['g','คาบพละ 1–4 (ตารางสอน)']],'4-4':[['b','08:00 กีฬาสี']]};
+const cc={b:'#111770',o:'#c97a00',g:'#7c8297'};
+let html='<div class="hd">ห้อง</div>'+days.map(d=>`<div class="hd">${d}</div>`).join('');
+rooms.forEach((r,i)=>{html+=`<div class="hd">${r}</div>`+days.map((d,j)=>`<div>${(E[i+'-'+j]||[]).map(([k,t])=>`<span class="ev" style="background:${cc[k]}">${t}</span>`).join('')}</div>`).join('')});
+$('#cal').innerHTML=html;
+const C=['ทำความสะอาดพื้นที่','จัดโต๊ะและเก้าอี้ (60 ที่ แบบห้องเรียน)','ตรวจไฟฟ้าและปลั๊ก','ตรวจเครื่องปรับอากาศ','ถ่ายภาพหลังดำเนินงาน'];
+$('#ck').innerHTML=C.map((c,i)=>`<label class="chk"><input type="checkbox" data-c="${i}" ${i<2?'checked':''} style="width:20px;height:20px;accent-color:#111770"><span>${c}<br><span class="small">${i<2?'ผู้ใช้ตัวอย่าง ข · 06:52':'ยังไม่ทำ'}</span></span><span class="ph"><span>${i===4?'หลัง':'ภาพ'}</span></span></label>`).join('');
+const upd=()=>{$('#bDone').disabled=[...document.querySelectorAll('#ck input')].some(i=>!i.checked)};
+$('#ck').addEventListener('change',upd);upd();
+const P=[['อาคารสถานที่',60],['โสตฯ',30],['อาหาร',0]];
+$('#prog').innerHTML=P.map(([n,v])=>`<div style="margin:8px 0"><div style="display:flex;justify-content:space-between"><span>${n}</span><span class="small">${v}%</span></div><div class="meter"><i style="width:${v}%"></i></div></div>`).join('');
+const t0=new Date();t0.setHours(0,0,0,0);const ymd=(d)=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');{const d=new Date(t0);d.setDate(d.getDate()+14);$('#pd').value=ymd(d)}
+const chk=()=>{const cap=+$('#pr').value,n=+$('#pn').value||0;const v=$('#pd').value.split('-').map(Number),days=v.length===3?Math.round((new Date(v[0],v[1]-1,v[2])-t0)/864e5):NaN;const lead=days>=7&&days<=30?'<span class="tag t-ok">AVAILABLE</span> จองล่วงหน้า '+days+' วัน (อยู่ในช่วง 7–30)':'<span class="tag t-bad">UNAVAILABLE</span> ต้องจองล่วงหน้า 7–30 วัน (ตอนนี้ '+(isNaN(days)?'-':days)+' วัน)';$('#pchk').innerHTML=lead+'<br>'+(n>cap?'<span class="tag t-bad">INSUFFICIENT</span> ความจุ '+cap+' คน น้อยกว่า '+n:'<span class="tag t-ok">AVAILABLE</span> ความจุพอ ('+cap+' ≥ '+n+')')+' · <span class="tag t-bad">CONFLICT</span> ห้องทับช่วงจัดสถานที่ 07:00–08:00'};
+['#pr','#pn','#pd'].forEach(s=>$(s).addEventListener('input',chk));chk();
+const d=$('#dOver');$('#bOver').addEventListener('click',()=>{try{d.showModal()}catch(e){d.setAttribute('open','')}});
+$('#ov').addEventListener('input',e=>{$('#ovOk').disabled=e.target.value.trim().length<10});
+}
+</script>
+</body>
+</html>
