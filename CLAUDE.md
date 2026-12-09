@@ -88,7 +88,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261209b` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261209f` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
@@ -364,3 +364,22 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
   records mileage out / back; tables veh_vehicles / veh_requests / veh_trips / veh_roles / veh_audit; day timeline like the rooms; print the school's form.
   Security: parts ก duty roster + duty log, ข incident reports (+ send to repair), ค QR checkpoint patrol; tables sec_*. Shared rules: RLS, RPC-only writes,
   Drive copies, mobile-first, home tiles. Questions for the owner listed at the end; proposed order: vehicles first.
+
+## Round 10 (9 Dec 2026, ?v=20261209f): Fernly-style theme in blue + home carousel
+
+- Owner sent a "Fernly" dashboard screenshot: "หน้าแรกแสดงผลดีแล้ว … อยากปรับอารมณ์ของทั้งหมด เช่น tabs, card, sidebar, dropdown menu, modal, toast, switch, เพิ่ม carousel ด้วยก็ดี
+  ให้เป็นตรีมสีน้ำเงินตามเดิม แต่ให้อิงตามแบบที่ให้".
+- **css/theme.css** (new, loaded LAST, after styles.css + repair.css; looks only, no markup change needed): soft grey page (#F2F4F9), white sidebar with the active
+  link as a navy-gradient pill, floating top bar with round icon buttons and a pill user chip, cards radius 20 + soft shadow, number cards in `.cards-row`:
+  the FIRST is filled navy, every link card has a round ↗ at the top right; pill buttons (primary = navy gradient), tabs = segmented pill (`.on` and `.active`),
+  chips / radio chips filled navy when chosen, inputs + selects radius 14 on #F8F9FC with a navy chevron, bigger switch with a navy gradient, dialogs radius 24
+  without the top border (phones still full-screen, radius 0), dark-navy toast cards with a round coloured icon, light table heads. styles.css stays a copy of
+  Student Life — **put THK-only look changes in theme.css, not in styles.css**.
+- **Home carousel** (`carousel(id, slides)` + `bindCarousel(id)` in repair.js, css `.cr-*`): replaces the old greeting banner (`.hm-hero` css left unused).
+  Slides: greeting + waiting count + buttons · repair (open jobs school-wide, mine unfinished) · meeting rooms (next booking today, bookings today, rooms free now;
+  only when the room module is on) · "เร็ว ๆ นี้" vehicles + safety. Scroll-snap swipe, dots, ‹ › bottom-right on computers, arrow keys; NO autoplay (no new timer);
+  the slide shown survives the 60 s redraw (`crPos`). All slide text goes through esc().
+- **Phones (≤ 820 px): floating pill bottom bar** `#bnav` (index.html, filled by `nav()`): หน้าแรก / แจ้งซ่อม (board) / ห้องประชุม / เมนู (opens the slide-in sidebar);
+  hidden while the menu or a dialog is open; `.content` gets 96 px bottom room so it never covers the last button.
+- Checked headless (fake database) at 375 / 768 / 1280: 10 pages + 2 dialogs, no JS error, nothing wider than the screen. Note for testing: headless screenshots
+  catch dialogs mid fade-in (opacity 0, looks see-through) — a test artifact, the real dialog is solid white. The scrim has no blur (cheaper on phones).

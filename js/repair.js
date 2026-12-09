@@ -153,6 +153,13 @@
         + a('svc/cal', 'calendar-days', 'ปฏิทินรายสัปดาห์') + (Store.isAdmin() ? a('svc/admin', 'settings-2', 'ตั้งค่าห้องประชุม') : ''))
       + grp('store', 'package', 'คลังพัสดุ', Store.staff() ? a('inv', 'boxes', 'รายการพัสดุ') : '')
       + grp('sys', 'settings', 'ระบบ', Store.isAdmin() ? a('roles', 'users', 'ผู้ใช้และสิทธิ์') : '');
+    // phones: floating pill bar like the reference; the full menu stays behind "เมนู"
+    const bn = $('#bnav');
+    if (bn) {
+      const on = (re) => (re.test(route) ? ' class="on" aria-current="page"' : '');
+      bn.innerHTML = `<a href="#/"${on(/^$/)}>${icon('house')}<span>หน้าแรก</span></a><a href="#/board"${on(/^(board|new|mine|approve|work|all|r\/|edit\/)/)}>${icon('wrench')}<span>แจ้งซ่อม</span></a>`
+        + `<a href="#/svc"${on(/^svc/)}>${icon('calendar-check')}<span>ห้องประชุม</span></a><button type="button" data-action="toggle-nav">${icon('menu')}<span>เมนู</span></button>`;
+    }
   }
   function setPage(title, html) {
     $('#page-title').textContent = title;
@@ -225,6 +232,31 @@
      every service, one tile per service with its key numbers, today's meeting rooms and my latest repair requests ---- */
   const isHome = () => /^#?\/?$/.test(location.hash);
   let homeCal = null, homeCalAt = 0;
+  /* a swipeable carousel (owner, 9 Dec 2026: "เพิ่ม carousel ด้วยก็ดี"): scroll-snap track, arrows on computers, dots, arrow keys; no autoplay.
+     The slide shown is kept across the 60 s redraw. slides = [[class, inner html (already escaped)], …] */
+  const crPos = {};
+  function carousel(id, slides) {
+    return `<section class="cr" id="${id}" aria-roledescription="carousel" aria-label="ไฮไลต์">
+      <div class="cr-track" tabindex="0">${slides.map(([c, h], k) => `<div class="cr-slide ${c}" role="group" aria-roledescription="slide" aria-label="${k + 1} จาก ${slides.length}">${h}</div>`).join('')}</div>
+      ${slides.length > 1 ? `<button type="button" class="cr-arrow prev" aria-label="ก่อนหน้า">${icon('chevron-left')}</button><button type="button" class="cr-arrow next" aria-label="ถัดไป">${icon('chevron-right')}</button>
+      <div class="cr-nav">${slides.map((_, k) => `<button type="button" class="cr-dot" data-k="${k}" aria-label="สไลด์ ${k + 1}"></button>`).join('')}</div>` : ''}</section>`;
+  }
+  function bindCarousel(id) {
+    const root = document.getElementById(id); if (!root) return;
+    const tr = root.querySelector('.cr-track'), dots = [...root.querySelectorAll('.cr-dot')], n = tr.children.length;
+    const prev = root.querySelector('.prev'), next = root.querySelector('.next');
+    const cur = () => Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth));
+    const mark = () => { const k = cur(); crPos[id] = k; dots.forEach((d, i) => { d.classList.toggle('on', i === k); d.setAttribute('aria-current', i === k ? 'true' : 'false'); }); if (prev) prev.disabled = k <= 0; if (next) next.disabled = k >= n - 1; };
+    const go = (k) => tr.scrollTo({ left: Math.max(0, Math.min(n - 1, k)) * tr.clientWidth });
+    const k0 = Math.min(crPos[id] || 0, n - 1);
+    if (k0) { tr.style.scrollBehavior = 'auto'; tr.scrollLeft = k0 * tr.clientWidth; tr.style.scrollBehavior = ''; }
+    mark();
+    let t; tr.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(mark, 80); }, { passive: true });
+    dots.forEach((d) => d.addEventListener('click', () => go(+d.dataset.k)));
+    if (prev) prev.addEventListener('click', () => go(cur() - 1));
+    if (next) next.addEventListener('click', () => go(cur() + 1));
+    tr.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); go(cur() + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur() - 1); } });
+  }
   function home() {
     if (Store.dash === undefined) Store.loadDash().then(() => { if (isHome()) home(); });
     const svcOn = !!(window.Svc && Svc.loaded);
@@ -265,8 +297,21 @@
     const myRepairs = mine.slice(0, 5).map((x) => `<a class="hm-row" href="#/r/${esc(x.id)}"><span class="hm-time">${esc(x.doc_no || 'ร่าง')}</span><span class="grow"><b>${esc(x.item || '')}</b><small>${esc([x.building, x.room ? 'ห้อง ' + x.room : ''].filter(Boolean).join(' · '))}</small></span><span class="badge ${ST[x.status][1]}">${esc(ST[x.status][0])}</span></a>`).join('')
       || UI.empty('ยังไม่มีคำร้อง', 'wrench');
     const hi = new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now);
-    setPage('หน้าแรก', `<div class="hm-hero"><div><p class="hm-date">${esc(hi)}</p><h2>สวัสดี ${esc(Store.profile.name || '')}</h2><p>TK-ONE SERVICE · กลุ่มบริหารงานทั่วไป · ทุกบริการในที่เดียว</p></div>
-        <div class="hm-acts"><a class="btn hm-btn" href="#/new">${icon('square-pen')}แจ้งซ่อม</a><a class="btn hm-btn" href="#/svc/new">${icon('calendar-plus')}จองห้องประชุม</a></div></div>
+    const nextEv = (cal || []).filter((e) => new Date(e.span_to) > now).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at))[0];
+    const num = (v, l) => `<div class="cr-num"><strong>${esc(n(v))}</strong><span>${esc(l)}</span></div>`;
+    const slides = [
+      ['s1', `<div class="cr-main"><span class="cr-kicker">${icon('sparkles', 'i16')}${esc(hi)}</span><h2>สวัสดี ${esc(Store.profile.name || '')}</h2><p>TK-ONE SERVICE · กลุ่มบริหารงานทั่วไป · ทุกบริการในที่เดียว</p></div>
+        <div class="cr-nums">${num(waits.length, 'รอคุณดำเนินการ')}</div>
+        <div class="cr-acts"><a class="btn" href="#/new">${icon('square-pen')}แจ้งซ่อม</a><a class="btn out" href="#/svc/new">${icon('calendar-plus')}จองห้องประชุม</a></div>`],
+      ['s2', `<div class="cr-main"><span class="cr-kicker">${icon('wrench', 'i16')}แจ้งซ่อมอาคารสถานที่</span><h2>งานซ่อมที่กำลังดำเนินการ</h2><p>คิวงานทั้งโรงเรียน เรียงตามความเร่งด่วน</p></div>
+        <div class="cr-nums">${num(openQ, 'งานกำลังซ่อม')}${num(mine.filter((x) => OPEN.includes(x.status)).length, 'ของฉันที่ยังไม่เสร็จ')}</div>
+        <div class="cr-acts"><a class="btn" href="#/board">${icon('layout-dashboard')}ภาพรวมงานซ่อม</a><a class="btn out" href="#/mine">${icon('list')}คำร้องของฉัน</a></div>`],
+      ...(svcOn ? [['s3', `<div class="cr-main"><span class="cr-kicker">${icon('calendar-check', 'i16')}จองห้องประชุม</span><h2>${nextEv ? `ถัดไป ${esc(t0(nextEv.starts_at))} น. · ${esc(nextEv.title)}` : 'วันนี้ไม่มีการจองห้องที่เหลือ'}</h2><p>${nextEv ? esc(nextEv.room_name || 'สถานที่อื่น') : 'จองห้องได้ตั้งแต่วันนี้'}</p></div>
+        <div class="cr-nums">${num(cal ? cal.length : null, 'การจองวันนี้')}${num(cal ? rooms.filter((r) => !busy.has(r.id)).length : null, `ห้องว่างตอนนี้ / ${rooms.length}`)}</div>
+        <div class="cr-acts"><a class="btn" href="#/svc">${icon('calendar-days')}ตารางห้อง</a><a class="btn out" href="#/svc/new">${icon('calendar-plus')}จองห้อง</a></div>`]] : []),
+      ['s4', `<div class="cr-main"><span class="cr-kicker">${icon('rocket', 'i16')}เร็ว ๆ นี้</span><h2>ขอใช้รถ · งานความปลอดภัย</h2><p>บริการใหม่ของกลุ่มบริหารงานทั่วไป กำลังพัฒนา</p></div>`],
+    ];
+    setPage('หน้าแรก', `${carousel('hm-cr', slides)}
       ${window.Push ? Push.slot() : ''}
       <div class="card hm-wait"><div class="card-head"><h3>${icon('bell-ring')} รอคุณดำเนินการ${waits.length ? ` <span class="badge b-danger">${waits.length}</span>` : ''}</h3></div><div class="card-body">
         ${waits.length ? waits.slice(0, 12).map((w) => `<a class="hm-row" href="${esc(w.href)}"><span class="hm-mod">${icon(w.ic, 'i16')}${esc(w.mod)}</span><span class="grow">${esc(w.text)}</span><span class="badge b-warning">${esc(w.st)}</span></a>`).join('')
@@ -275,6 +320,7 @@
       <div class="hm-tiles">${tiles}</div>
       <div class="hm-two"><div class="card"><div class="card-head"><h3>${icon('calendar-days')} ห้องประชุมวันนี้</h3><a class="small" href="#/svc">ดูตารางห้อง →</a></div><div class="card-body">${roomsToday}</div></div>
         <div class="card"><div class="card-head"><h3>${icon('history')} คำร้องแจ้งซ่อมล่าสุดของฉัน</h3><a class="small" href="#/mine">ทั้งหมด →</a></div><div class="card-body">${myRepairs}</div></div></div>`);
+    bindCarousel('hm-cr');
   }
   /* ---- ภาพรวมงานซ่อม (the old home, moved into the repair menu; owner, 9 Dec 2026) ---- */
   function board() {
