@@ -28,6 +28,7 @@
   const has = (role, unit) => S.myRoles.some((r) => r.role === role && (unit == null || r.unit === unit));
   const myUnits = () => [...new Set(S.myRoles.filter((r) => r.role === 'staff' || r.role === 'lead').map((r) => r.unit))];
   const approver = () => isAdmin() || has('approver');
+  const leadText = () => (Number(S.rules.min_days_ahead) > 0 ? `จองได้ล่วงหน้า ${S.rules.min_days_ahead}–${S.rules.max_days_ahead} วัน` : `จองได้ตั้งแต่วันนี้ ถึง ${S.rules.max_days_ahead} วันข้างหน้า`);
   const bkkDate = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date(iso));
   const bkkTime = (iso) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
   const thDate = (iso) => new Date(iso).toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: '2-digit' });
@@ -92,7 +93,7 @@
     if (sub === 'all') { title = 'คำขอที่ฉันเห็นทั้งหมด'; list = S.list.filter((b) => b.status !== 'draft' || b.requester_id === me()); }
     T().setPage('จองห้องประชุม', `<div class="page-head acts-only"><div class="actions"><a class="btn primary" href="#/svc/new">${icon('plus')}จองห้องประชุม</a>
         <a class="btn blue" href="#/svc">${icon('layout-dashboard')}ภาพรวมห้อง</a><a class="btn green" href="#/svc/cal">${icon('calendar-days')}ปฏิทินรายสัปดาห์</a>${isAdmin() ? `<a class="btn amber" href="#/svc/admin">${icon('settings')}ตั้งค่า</a>` : ''}</div></div>
-      <div class="notice info">${icon('info', 'i16')}<span>จองได้ล่วงหน้า ${esc(S.rules.min_days_ahead)}–${esc(S.rules.max_days_ahead)} วัน · ครูและบุคลากรเท่านั้น · ห้องเดียวกันจองซ้อนเวลาไม่ได้ · ระบบตรวจห้อง อุปกรณ์ และบุคลากรก่อนเสนออนุมัติ</span></div>
+      <div class="notice info">${icon('info', 'i16')}<span>${esc(leadText())} · ครูและบุคลากรเท่านั้น · ห้องเดียวกันจองซ้อนเวลาไม่ได้ · ระบบตรวจห้อง อุปกรณ์ และบุคลากรก่อนเสนออนุมัติ</span></div>
       <div class="cards-row">${cards.join('')}</div>
       <div class="tabs">${[['mine', 'คำขอของฉัน'], ['inbox', 'รอฉันดำเนินการ'], ['all', 'ทั้งหมดที่ฉันเห็น']].map(([k, l]) => `<button type="button" class="tab ${sub === k ? 'active' : ''}" data-href="#/svc/${k}">${esc(l)}</button>`).join('')}</div>
       <div class="card"><div class="card-head"><h3>${esc(title)}</h3></div><div class="card-body">${table(list, sub === 'inbox' ? 'ไม่มีงานที่รอคุณ' : 'ยังไม่มีคำขอ · กด "จองห้องประชุม" เพื่อเริ่ม')}</div></div>`);
@@ -181,7 +182,7 @@
     const minD = addDays(today(), Math.max(0, Number(S.rules.min_days_ahead) || 0)), maxD = addDays(today(), Number(S.rules.max_days_ahead) || 30);
     const sel = (name, cur) => `<select class="select" name="${name}" aria-label="${name === 't0' ? 'เวลาเริ่ม' : 'เวลาสิ้นสุด'}">${SLOTS.map((s) => `<option ${s === cur ? 'selected' : ''}>${s}</option>`).join('')}</select>`;
     const R = '<span class="req">*</span>';
-    const depts = T().DEPTS;
+    const depts = T().DEPTS.filter((x) => x !== 'งานกิจการนักเรียน' || (b && b.unit_name === x)); // owner, 9 Dec 2026: not a choice when booking a room
     T().setPage(b ? 'แก้ไขคำขอ ' + (b.doc_no || '') : 'จองห้องประชุม', `<form class="card" id="sf"><div class="card-body form-grid">
       ${b && b.message ? `<div class="field full"><div class="notice warn">${icon('message-square', 'i16')}<span><b>ข้อความจากผู้อนุมัติ:</b> ${esc(b.message)}</span></div></div>` : ''}
       ${b && ['pending_review', 'ready_for_approval', 'approved'].includes(b.status) ? `<div class="field full"><div class="notice warn">${icon('triangle-alert', 'i16')}<span>คำขอนี้ส่งแล้ว ถ้าแก้ วัน เวลา ห้อง จำนวนคน หรือบริการ ความเห็นเดิมจะหมดอายุและต้องตรวจใหม่${b.status === 'approved' ? ' (การอนุมัติเดิมถูกยกเลิก)' : ''}</span></div></div>` : ''}
@@ -190,7 +191,7 @@
       <div class="field"><label>เบอร์โทรติดต่อ</label><input class="input" name="phone" ${UI.numAttrs('phone')} value="${v('phone')}"></div>
       <div class="field"><label>ห้องประชุม ${R}</label><select class="select" name="room_id"><option value="">— เลือกห้อง —</option>
         ${S.rooms.filter((r) => r.active || (b && b.room_id === r.id)).map((r) => `<option value="${esc(r.id)}" ${roomSel === r.id ? 'selected' : ''}>${esc(r.name)}${r.capacity ? ` (${esc(r.capacity)} คน)` : ''}</option>`).join('')}</select></div>
-      <div class="field"><label>วันที่ ${R} <span class="muted small">(จองได้ ${esc(S.rules.min_days_ahead)}–${esc(S.rules.max_days_ahead)} วันล่วงหน้า)</span></label><input class="input" type="date" name="date" min="${esc(minD)}" max="${esc(maxD)}" value="${esc(date0)}"></div>
+      <div class="field"><label>วันที่ ${R} <span class="muted small">(${esc(leadText())})</span></label><input class="input" type="date" name="date" min="${esc(minD)}" max="${esc(maxD)}" value="${esc(date0)}"></div>
       <div class="field full"><label>ช่วงเวลา ${R}</label><div class="chips">${Object.entries(PERIODS).map(([k, p]) => `<label class="chip"><input type="radio" name="period" value="${k}" ${per === k ? 'checked' : ''}> ${esc(p[0])}${p[1] ? ` <span class="muted small">${p[1]}–${p[2]}</span>` : ''}</label>`).join('')}</div></div>
       <div class="field"><label>เวลาเริ่ม – สิ้นสุด ${R} <span class="muted small">(ทีละ 30 นาที)</span></label><div class="svc-times">${sel('t0', t0)}<span>ถึง</span>${sel('t1', t1)}</div></div>
       <div class="field"><label>จำนวนผู้เข้าร่วม ${R}</label><input class="input" type="number" name="attendees" min="1" max="5000" value="${v('attendees')}"></div>

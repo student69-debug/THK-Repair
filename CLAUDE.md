@@ -329,3 +329,15 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
   My requests moved to `#/svc/mine`. Form: room required (no "other place" any more), period chips + two 30-minute selects, no budget (sent empty).
   Sidebar group "จองห้องประชุม": ภาพรวมห้องประชุม / จองห้องประชุม / คำขอของฉัน / รอฉันดำเนินการ / ปฏิทินรายสัปดาห์ / ตั้งค่าห้องประชุม.
   Checked headless (fake database) at 375 / 768 / 1280: no error, nothing wider than the screen (the timeline scrolls inside its card on phones, room names stay).
+
+## Round 8 (9 Dec 2026, ?v=20261209d): book from today, no งานกิจการนักเรียน, notices by role
+
+- Owner: "ตั้งจองล่วงหน้าเป็น 0 วัน · กลุ่มงาน / ฝ่าย ตัดการเลือกกิจกรรมนักเรียนออก · หลังจากที่อนุมัติและให้ความเห็นแล้ว แจ้งเตือนให้เจ้าหน้าที่ทราบตาม role".
+- **Migration svc_notify_roles** (db/migrations/20261209140000_svc_notify_roles.sql, applied): rules.min_days_ahead = 0 (the date picker starts today; a past
+  time is still a blocking check). Trigger `svc_review_push` on svc_reviews: an opinion tells the requester ("<ฝ่าย> ให้ความเห็นแล้ว (พร้อม / มีเงื่อนไข / ยังไม่พร้อม)")
+  and the other staff / lead of that unit (not the one who wrote it); the old not-ready push in svc_review is switched off (`if false`). Trigger `svc_approved_push`
+  on svc_bookings (status → approved): each unit's staff + lead get their own notice "อนุมัติแล้ว · <ฝ่าย>" with doc no, date / time, room and what to prepare
+  (their services × qty; the room unit "เตรียมห้อง n คน"); svc_decide's approve push now goes to the requester only. Approvers are still told when a request
+  passes the gate (svc-ready). Rolled-back test PASS (requester 1, colleague 1, reviewer 0; av got "ไมโครโฟน 2", room got "เตรียมห้อง 20 คน"; units got no duplicate).
+- Site: the booking form's กลุ่มงาน / ฝ่าย list leaves out "งานกิจการนักเรียน" (the owner wrote "กิจกรรมนักเรียน"; the closest item; an old booking keeps its value);
+  the repair form's list is unchanged. Lead-time text: "จองได้ตั้งแต่วันนี้ ถึง 30 วันข้างหน้า". Checked headless at 375 / 768 / 1280.
