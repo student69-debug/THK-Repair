@@ -341,3 +341,16 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
   passes the gate (svc-ready). Rolled-back test PASS (requester 1, colleague 1, reviewer 0; av got "ไมโครโฟน 2", room got "เตรียมห้อง 20 คน"; units got no duplicate).
 - Site: the booking form's กลุ่มงาน / ฝ่าย list leaves out "งานกิจการนักเรียน" (the owner wrote "กิจกรรมนักเรียน"; the closest item; an old booking keeps its value);
   the repair form's list is unchanged. Lead-time text: "จองได้ตั้งแต่วันนี้ ถึง 30 วันข้างหน้า". Checked headless at 375 / 768 / 1280.
+
+## Round 9 (9 Dec 2026, ?v=20261209e): home portal, repair board in the menu, room capacities
+
+- Owner: capacities — TK Dome biggest, หอประชุมอินทนิลฮอล next, เพชร 80, แก้ว 50 (**Dome and Hall numbers not given yet**: only เพชร 80 / แก้ว 50 were set,
+  by a direct update of svc_rooms; the admin page can set the other two); move the repair board (picture 1) into the repair menu; "design the home page".
+- **`#/board` ภาพรวมงานซ่อม** = the old home (queue cards, building bars, donut, number cards, waiting table, my latest), first link of the repair group.
+  The 60 s refresh reloads repair_dashboard on `#/` and `#/board`.
+- **`#/` = TK-ONE SERVICE portal** (`home()` in repair.js, css `.hm-*`): greeting banner (date, name, buttons แจ้งซ่อม / จองห้องประชุม), push slot,
+  "รอคุณดำเนินการ" = repair items waiting on me + booking requests waiting on me + low stock, in one list; "บริการ" tiles — แจ้งซ่อม (open jobs school-wide
+  from repair_dashboard, my unfinished), จองห้องประชุม (bookings today, rooms free now), คลังพัสดุ (repair-role holders: items, low), ขอใช้รถ and
+  งานความปลอดภัย greyed "เร็ว ๆ นี้" (placeholders for the next modules); "ห้องประชุมวันนี้" (svc_calendar of today, re-read at most once a minute) and
+  "คำร้องแจ้งซ่อมล่าสุดของฉัน" (5). A new module = one more `tile(...)` and its waiting items in `waits`. Checked headless at 375 / 768 / 1280.
+- The owner's message ended with "มีอีกงานที่กำลังจะทำเพิ่มคือ" (cut off) — ask what the next service is.

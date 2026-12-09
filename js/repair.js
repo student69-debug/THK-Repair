@@ -145,8 +145,8 @@
     // one folding group per service (owner, 8 Dec 2026: the sidebar folds, ready for room booking, vehicle requests and safety later)
     const fold = navFold();
     const grp = (id, ic, label, html) => (html ? `<div class="nav-grp${fold.has(id) ? ' folded' : ''}"><button type="button" class="nav-gh" data-fold="${id}" aria-expanded="${!fold.has(id)}" title="${esc(label)}">${icon(ic)}<span>${esc(label)}</span>${icon('chevron-down', 'i16 nav-chev')}</button><div class="nav-gb">${html}</div></div>` : '');
-    $('#nav').innerHTML = a('', 'layout-dashboard', 'หน้าแรก')
-      + grp('repair', 'wrench', 'แจ้งซ่อมอาคารสถานที่', a('new', 'square-pen', 'แจ้งซ่อม') + a('mine', 'list', 'คำร้องของฉัน')
+    $('#nav').innerHTML = a('', 'house', 'หน้าแรก')
+      + grp('repair', 'wrench', 'แจ้งซ่อมอาคารสถานที่', a('board', 'layout-dashboard', 'ภาพรวมงานซ่อม') + a('new', 'square-pen', 'แจ้งซ่อม') + a('mine', 'list', 'คำร้องของฉัน')
         + (Store.staff() ? `${Store.has('approver') ? a('approve', 'stamp', 'รออนุมัติ') : ''}${Store.has('technician') ? a('work', 'hammer', 'งานของช่าง') : ''}${a('all', 'folder-open', 'ทุกรายการ')}` : ''))
       + grp('svc', 'calendar-check', 'จองห้องประชุม', a('svc', 'layout-dashboard', 'ภาพรวมห้องประชุม') + a('svc/new', 'calendar-plus', 'จองห้องประชุม') + a('svc/mine', 'list-checks', 'คำขอของฉัน')
         + (window.Svc && Svc.loaded && Svc.waiting().length ? a('svc/inbox', 'inbox', `รอฉันดำเนินการ (${Svc.waiting().length})`) : a('svc/inbox', 'inbox', 'รอฉันดำเนินการ'))
@@ -221,8 +221,64 @@
   }
 
   /* ---- pages ---- */
+  /* ---- home = TK-ONE SERVICE portal (owner, 9 Dec 2026: "ออกแบบหน้าแรกให้ที ควรจะแสดงผลอะไร"): who I am, what waits on me across
+     every service, one tile per service with its key numbers, today's meeting rooms and my latest repair requests ---- */
+  const isHome = () => /^#?\/?$/.test(location.hash);
+  let homeCal = null, homeCalAt = 0;
   function home() {
-    if (Store.dash === undefined) Store.loadDash().then(() => { if (/^#?\/?$/.test(location.hash)) home(); });
+    if (Store.dash === undefined) Store.loadDash().then(() => { if (isHome()) home(); });
+    const svcOn = !!(window.Svc && Svc.loaded);
+    const td = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date());
+    if (svcOn && (!homeCal || homeCal.day !== td || Date.now() - homeCalAt > 55000)) {
+      homeCalAt = Date.now();
+      sb.rpc('svc_calendar', { p_from: td, p_to: td }).then(({ data, error }) => { homeCal = { day: td, list: error ? null : data || [] }; if (isHome()) home(); });
+    }
+    const L = Store.list, mine = L.filter((x) => x.requester_id === me()), D = Store.dash;
+    const now = new Date(), t0 = (iso) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
+    // everything waiting on me, all services together
+    const low = Store.keeper() ? Store.items.filter(isLow) : [];
+    const svcWait = svcOn ? Svc.waiting() : [];
+    const waits = [
+      ...L.filter(waitsOnMe).map((x) => ({ href: '#/r/' + x.id, ic: 'wrench', mod: 'แจ้งซ่อม', text: `${x.doc_no || 'ร่าง'} · ${x.item || ''}`, st: ST[x.status][0] })),
+      ...svcWait.map((x) => ({ href: '#/svc/r/' + x.id, ic: 'calendar-check', mod: 'ห้องประชุม', text: `${x.doc_no || ''} · ${x.title}`, st: x.status === 'ready_for_approval' ? 'รออนุมัติ' : 'รอความเห็นฝ่าย' })),
+      ...(low.length ? [{ href: '#/inv?low=1', ic: 'package', mod: 'คลังพัสดุ', text: `พัสดุใกล้หมด / หมด ${low.length} รายการ`, st: 'ควรสั่งซื้อ' }] : []),
+    ];
+    // service tiles
+    const cal = homeCal && homeCal.day === td ? homeCal.list : null;
+    const rooms = svcOn ? Svc.rooms.filter((r) => r.active) : [];
+    const busy = new Set((cal || []).filter((e) => e.room_id && new Date(e.span_from) <= now && new Date(e.span_to) > now).map((e) => e.room_id));
+    const openQ = D ? (D.queue || []).length : null;
+    const n = (v) => (v === null || v === undefined ? '–' : v);
+    const tile = (cls, ic, name, sub, stats, href, soon) => `<${soon ? 'div' : `a href="${href}"`} class="hm-tile ${cls}${soon ? ' soon' : ''}">
+        <div class="hm-tile-h"><span class="hm-tile-ic">${icon(ic)}</span><span><b>${esc(name)}</b><small>${esc(sub)}</small></span>${soon ? '<span class="badge b-neutral">เร็ว ๆ นี้</span>' : icon('arrow-right', 'i16 hm-go')}</div>
+        ${stats.length ? `<div class="hm-tile-n">${stats.map(([v, l]) => `<div><strong>${esc(n(v))}</strong><span>${esc(l)}</span></div>`).join('')}</div>` : ''}</${soon ? 'div' : 'a'}>`;
+    const tiles = [
+      tile('t-repair', 'wrench', 'แจ้งซ่อมอาคารสถานที่', 'งานอาคารสถานที่และสาธารณูปโภค', [[openQ, 'งานกำลังซ่อม (ทั้งโรงเรียน)'], [mine.filter((x) => OPEN.includes(x.status)).length, 'คำร้องของฉันที่ยังไม่เสร็จ']], '#/board'),
+      tile('t-room', 'calendar-check', 'จองห้องประชุม', 'ห้องประชุม 4 ห้อง และบริการเสริม', svcOn ? [[cal ? cal.length : null, 'การจองวันนี้'], [cal ? rooms.filter((r) => !busy.has(r.id)).length : null, `ห้องว่างตอนนี้ (จาก ${rooms.length})`]] : [], '#/svc'),
+      Store.staff() ? tile('t-store', 'package', 'คลังพัสดุ', 'วัสดุ / อะไหล่ สำหรับงานซ่อม', [[Store.items.length, 'รายการ'], [low.length || (Store.keeper() ? 0 : null), 'ใกล้หมด / หมด']], '#/inv') : '',
+      tile('t-car', 'car', 'ขอใช้รถ', 'กำลังพัฒนา', [], '', true),
+      tile('t-safe', 'shield-check', 'งานความปลอดภัย', 'กำลังพัฒนา', [], '', true),
+    ].join('');
+    const roomsToday = !svcOn ? '<p class="muted">ยังไม่เปิดใช้</p>' : !cal ? '<p class="muted">กำลังโหลด…</p>'
+      : cal.length ? cal.map((e) => `<div class="hm-row"><span class="hm-time">${esc(t0(e.starts_at))}–${esc(t0(e.ends_at))}</span><span class="grow"><b>${esc(e.title)}</b><small>${esc(e.room_name || 'สถานที่อื่น')}</small></span>${new Date(e.span_from) <= now && new Date(e.span_to) > now ? '<span class="badge b-info">กำลังใช้</span>' : ''}</div>`).join('')
+      : UI.empty('วันนี้ยังไม่มีการจองห้อง', 'calendar');
+    const myRepairs = mine.slice(0, 5).map((x) => `<a class="hm-row" href="#/r/${esc(x.id)}"><span class="hm-time">${esc(x.doc_no || 'ร่าง')}</span><span class="grow"><b>${esc(x.item || '')}</b><small>${esc([x.building, x.room ? 'ห้อง ' + x.room : ''].filter(Boolean).join(' · '))}</small></span><span class="badge ${ST[x.status][1]}">${esc(ST[x.status][0])}</span></a>`).join('')
+      || UI.empty('ยังไม่มีคำร้อง', 'wrench');
+    const hi = new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now);
+    setPage('หน้าแรก', `<div class="hm-hero"><div><p class="hm-date">${esc(hi)}</p><h2>สวัสดี ${esc(Store.profile.name || '')}</h2><p>TK-ONE SERVICE · กลุ่มบริหารงานทั่วไป · ทุกบริการในที่เดียว</p></div>
+        <div class="hm-acts"><a class="btn hm-btn" href="#/new">${icon('square-pen')}แจ้งซ่อม</a><a class="btn hm-btn" href="#/svc/new">${icon('calendar-plus')}จองห้องประชุม</a></div></div>
+      ${window.Push ? Push.slot() : ''}
+      <div class="card hm-wait"><div class="card-head"><h3>${icon('bell-ring')} รอคุณดำเนินการ${waits.length ? ` <span class="badge b-danger">${waits.length}</span>` : ''}</h3></div><div class="card-body">
+        ${waits.length ? waits.slice(0, 12).map((w) => `<a class="hm-row" href="${esc(w.href)}"><span class="hm-mod">${icon(w.ic, 'i16')}${esc(w.mod)}</span><span class="grow">${esc(w.text)}</span><span class="badge b-warning">${esc(w.st)}</span></a>`).join('')
+          + (waits.length > 12 ? `<p class="muted small">และอีก ${waits.length - 12} รายการ (ดูในกระดิ่ง)</p>` : '') : `<div class="hm-ok">${icon('circle-check')} ไม่มีงานที่รอคุณ</div>`}</div></div>
+      <h3 class="hm-sec">บริการ</h3>
+      <div class="hm-tiles">${tiles}</div>
+      <div class="hm-two"><div class="card"><div class="card-head"><h3>${icon('calendar-days')} ห้องประชุมวันนี้</h3><a class="small" href="#/svc">ดูตารางห้อง →</a></div><div class="card-body">${roomsToday}</div></div>
+        <div class="card"><div class="card-head"><h3>${icon('history')} คำร้องแจ้งซ่อมล่าสุดของฉัน</h3><a class="small" href="#/mine">ทั้งหมด →</a></div><div class="card-body">${myRepairs}</div></div></div>`);
+  }
+  /* ---- ภาพรวมงานซ่อม (the old home, moved into the repair menu; owner, 9 Dec 2026) ---- */
+  function board() {
+    if (Store.dash === undefined) Store.loadDash().then(() => { if (/^#\/board/.test(location.hash)) board(); });
     const L = Store.list, mine = L.filter((x) => x.requester_id === me());
     const cards = [card('คำร้องของฉันที่ยังไม่เสร็จ', mine.filter((x) => OPEN.includes(x.status)).length, 'mine', 'tone-navy', 'list')];
     if (Store.has('approver')) cards.push(card('รออนุมัติ', L.filter(canApprove).length, 'approve', 'tone-amber', 'stamp'));
@@ -231,7 +287,7 @@
     if (Store.staff()) cards.push(card('กำลังดำเนินการทั้งหมด', L.filter((x) => ['assigned', 'in_progress', 'waiting_procurement'].includes(x.status)).length, 'all?st=open', 'tone-navy', 'hammer'));
     if (Store.keeper()) cards.push(card('พัสดุใกล้หมด / หมด', Store.items.filter(isLow).length, 'inv?low=1', 'tone-amber', 'triangle-alert'));
     const wait = L.filter(waitsOnMe);
-    setPage('หน้าแรก', `<div class="page-head acts-only"><div class="actions"><a class="btn primary" href="#/new">${icon('plus')}แจ้งซ่อม</a></div></div>
+    setPage('ภาพรวมงานซ่อม', `<div class="page-head acts-only"><div class="actions"><a class="btn primary" href="#/new">${icon('plus')}แจ้งซ่อม</a></div></div>
       ${window.Push ? Push.slot() : ''}
       ${dashHtml()}
       <div class="cards-row">${cards.join('')}</div>
@@ -950,6 +1006,7 @@
     if (['mine', 'approve', 'work', 'all'].includes(path)) return listPage(path, q);
     if (path === 'roles') return rolesPage();
     if (path === 'inv') return invPage(q);
+    if (path === 'board') return board();
     // จองห้องประชุม (js/svc.js)
     if ((path === 'svc' || path.startsWith('svc/')) && window.Svc) return Svc.route(path.slice(4), q);
     return home();
@@ -1127,10 +1184,12 @@
     // the store list only while its page or a job is open (other people's withdrawals); the bell uses what was loaded last
     const inv = Store.staff() && /^#\/(inv|r\/)/.test(location.hash);
     // the dashboard only while the home page is shown
-    const onHome = /^#?\/?$/.test(location.hash);
+    const onHome = isHome() || /^#\/board/.test(location.hash);
     const dashKey = () => JSON.stringify(Store.dash ? { ...Store.dash, at: 0 } : null), dashBefore = dashKey();
     try { await Promise.all([Store.load(), inv ? Store.loadItems() : null, checkNotices(), onHome ? Store.loadDash() : null]); } catch (e) { return; }
     if (onHome && dashKey() !== dashBefore) return render();
+    // the portal's "today" room list is re-read by home() itself (at most once a minute)
+    if (isHome() && window.Svc && Svc.loaded) { Svc.loadList().then(() => { if (isHome()) home(); }).catch(() => {}); return; }
     // the moves / report tabs read a month on every draw: leave them alone
     if (sig() !== before && !/tab=(moves|report)/.test(location.hash)) render();
   }, 60000);
