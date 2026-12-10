@@ -167,6 +167,33 @@
   const addDays = (ymd, n) => { const d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const half = (t) => (/^\d{2}:\d{2}$/.test(t || '') ? `${t.slice(0, 2)}:${Number(t.slice(3)) >= 30 ? '30' : '00'}` : '');
   const plus = (t, min) => { const i = SLOTS.indexOf(t); return i < 0 ? '' : SLOTS[Math.min(SLOTS.length - 1, i + min / 30)]; };
+  /* seating plan for จัดโต๊ะและเก้าอี้ (owner, 10 Dec 2026): PDF / JPG / PNG, one per booking, bucket svc-files; the database checks who and which file */
+  const LAYOUT_MAX = 10 * 1024 * 1024;
+  function layoutField(b) {
+    const cur = b && b.layout_file;
+    return `<div class="svc-file"><label class="btn secondary sm" style="cursor:pointer">${icon('paperclip', 'i16')}แนบผังการจัด<input type="file" id="sf-layout" accept="application/pdf,image/jpeg,image/png" hidden></label>
+      <span class="muted" id="sf-layout-n">${cur ? `ไฟล์เดิม: ${esc(b.layout_name || 'ผังการจัด')}` : 'PDF หรือรูปภาพ ไม่เกิน 10 MB (ไม่บังคับ)'}</span>
+      ${cur ? `<label class="chip"><input type="checkbox" id="sf-layout-del"> ลบไฟล์เดิม</label>` : ''}</div>`;
+  }
+  async function saveLayout(id, b, f) {
+    const tablesOn = !!f.querySelector('[data-kind="tables"]:checked');
+    const inp = f.querySelector('#sf-layout'), file = tablesOn && inp && inp.files[0];
+    const del = f.querySelector('#sf-layout-del');
+    if (file) {
+      let blob = file, ext = file.type === 'application/pdf' ? 'pdf' : file.type === 'image/png' ? 'png' : 'jpg';
+      if (ext !== 'pdf') { blob = await UI.shrinkImage(file, 2400, 0.88); ext = 'jpg'; }
+      const path = `${id}/layout-${Date.now().toString(36)}.${ext}`;
+      const up = await sb().storage.from('svc-files').upload(path, blob, { contentType: ext === 'pdf' ? 'application/pdf' : 'image/jpeg', upsert: false });
+      if (up.error) throw up.error;
+      await rpc('svc_set_layout', { p_id: id, p_path: path, p_name: file.name.slice(0, 200) });
+    } else if (b && b.layout_file && (!tablesOn || (del && del.checked))) await rpc('svc_set_layout', { p_id: id, p_path: null, p_name: null });
+  }
+  async function openLayout(b) {
+    const w = window.open('', '_blank');
+    const { data, error } = await sb().storage.from('svc-files').createSignedUrl(b.layout_file, 600);
+    if (error || !data) { if (w) w.close(); return UI.toast('เปิดไฟล์ไม่ได้: ' + (error ? error.message : ''), 'error'); }
+    if (w) w.location = data.signedUrl; else location.href = data.signedUrl;
+  }
   function form(b, q) {
     q = q || new URLSearchParams();
     const id = b ? b.id : crypto.randomUUID();
@@ -198,7 +225,7 @@
       <div class="field full"><label>บริการเสริม</label><div class="svc-kinds">${Object.entries(S.kinds).map(([k, d]) => { const x = sv(k); return `<div class="svc-kind ${x ? 'on' : ''}">
           <label class="chip"><input type="checkbox" data-kind="${esc(k)}" ${x ? 'checked' : ''}> ${esc(d.label)}</label>
           <div class="svc-kd"><input class="input" type="number" min="1" max="1000" data-qty="${esc(k)}" value="${esc(x ? x.qty : 1)}" aria-label="จำนวน ${esc(d.label)}" title="จำนวน">
-          <input class="input" maxlength="500" data-det="${esc(k)}" value="${esc(x ? x.detail || '' : '')}" placeholder="รายละเอียด เช่น ผังการจัด เมนู"></div></div>`; }).join('')}</div></div>
+          <input class="input" maxlength="500" data-det="${esc(k)}" value="${esc(x ? x.detail || '' : '')}" placeholder="รายละเอียด เช่น ผังการจัด เมนู"></div>${k === 'tables' ? layoutField(b) : ''}</div>`; }).join('')}</div></div>
       <div class="field full"><label>รายละเอียดกิจกรรม</label><textarea class="input" name="detail" rows="3" maxlength="2000">${v('detail')}</textarea></div>
       <div class="field full"><label>หมายเหตุ</label><textarea class="input" name="note" rows="2" maxlength="1000">${v('note')}</textarea></div>
       <div class="field full"><div class="notice" id="sf-hint" aria-live="polite"></div></div>
@@ -225,6 +252,7 @@
     f.t0.addEventListener('change', () => { if (f.t1.value <= f.t0.value) f.t1.value = plus(f.t0.value, 60); syncPer(); hint(); });
     f.t1.addEventListener('change', syncPer);
     f.querySelectorAll('[data-kind]').forEach((c) => c.addEventListener('change', () => c.closest('.svc-kind').classList.toggle('on', c.checked)));
+    const lfi = f.querySelector('#sf-layout'); if (lfi) lfi.addEventListener('change', () => { const x = lfi.files[0]; f.querySelector('#sf-layout-n').textContent = x ? `${x.name} (${(x.size / 1048576).toFixed(1)} MB)${x.size > LAYOUT_MAX ? ' · ใหญ่เกิน 10 MB' : ''}` : ''; });
     const payload = (submit) => {
       const d = Object.fromEntries(new FormData(f));
       const iso = (t) => (d.date && t ? `${d.date}T${t}:00+07:00` : '');
@@ -239,7 +267,13 @@
       if (f.date.value && f.date.value < today()) return UI.toast('เลือกวันที่ย้อนหลังไม่ได้', 'error');
       if (f.t1.value <= f.t0.value) return UI.toast('เวลาสิ้นสุดต้องหลังเวลาเริ่ม', 'error');
       busy(true);
-      try { const r = await rpc('svc_save', { p: payload(submit) }); UI.toast(submit ? `ส่งคำขอแล้ว เลขที่ ${r.doc_no}` : 'บันทึกแล้ว', 'success'); location.hash = '#/svc/r/' + id; }
+      const lf = f.querySelector('#sf-layout'), lfile = lf && lf.files[0];
+      if (lfile && (lfile.size > LAYOUT_MAX || !['application/pdf', 'image/jpeg', 'image/png'].includes(lfile.type))) { busy(false); return UI.toast('ไฟล์ผังต้องเป็น PDF / JPG / PNG ไม่เกิน 10 MB', 'error'); }
+      try {
+        const r = await rpc('svc_save', { p: payload(submit) });
+        try { await saveLayout(id, b, f); } catch (e) { UI.toast('บันทึกคำขอแล้ว แต่แนบผังไม่สำเร็จ: ' + e.message, 'error'); }
+        UI.toast(submit ? `ส่งคำขอแล้ว เลขที่ ${r.doc_no}` : 'บันทึกแล้ว', 'success'); location.hash = '#/svc/r/' + id;
+      }
       catch (e) { UI.toast(e.message, 'error'); } finally { busy(false); }
     };
     const dr = document.querySelector('#sf-draft'); if (dr) dr.addEventListener('click', () => save(false));
@@ -292,6 +326,7 @@
         ${kv('สถานที่', esc(roomName(b)))}${kv('ผู้เข้าร่วม', esc(b.attendees ? b.attendees + ' คน' : ''))}
         ${kv('ผู้จอง', esc([b.requester_name, b.unit_name].filter(Boolean).join(' · ')))}${kv('โทร', b.phone ? `<a href="tel:${esc(b.phone)}">${esc(b.phone)}</a>` : '')}
         ${kv('บริการเสริม', svc.map((s) => esc(`${(S.kinds[s.kind] || {}).label || s.kind} × ${s.qty}${s.detail ? ' · ' + s.detail : ''}`)).join('<br>'))}
+        ${kv('ผังการจัดโต๊ะ', b.layout_file ? `<button type="button" class="btn secondary sm" id="sv-layout">${icon('file-text', 'i16')}${esc(b.layout_name || 'เปิดไฟล์ผัง')}</button>` : '')}
         ${kv('รายละเอียด', esc(b.detail || ''))}${kv('หมายเหตุ', esc(b.note || ''))}
         ${kv('ผลการพิจารณา', b.decided_at ? `${esc(b.status === 'rejected' ? 'ไม่อนุมัติ' : 'อนุมัติ')} โดย ${esc(b.decided_name)} · ${fmt(b.decided_at)}${b.override ? ' <span class="badge b-warning">ข้อยกเว้น</span>' : ''}${b.decision_note ? '<br>' + esc(b.decision_note) : ''}` : '')}
         ${kv('ยกเลิก', esc(b.status === 'cancelled' ? b.cancel_note || 'ผู้จองยกเลิก' : ''))}
@@ -311,6 +346,7 @@
       <div class="card"><div class="card-head"><h3>${icon('history')} ประวัติ</h3></div><div class="card-body"><ul class="rp-log">
         ${audit.map((a) => `<li><b>${esc(ACT[a.action] || a.action)}</b>${a.override ? ' <span class="badge b-warning">ข้อยกเว้น</span>' : ''} · ${esc(a.actor_name || '')} · <span class="muted small">${fmt(a.at)}</span>${a.reason ? `<div class="muted">${esc(a.reason)}</div>` : ''}</li>`).join('')}</ul></div></div>`);
     document.querySelectorAll('[data-d]').forEach((x) => x.addEventListener('click', () => decide(b, x.dataset.d, svc)));
+    const lb = document.querySelector('#sv-layout'); if (lb) lb.addEventListener('click', () => openLayout(b));
     document.querySelectorAll('[data-rv]').forEach((x) => x.addEventListener('click', () => review(b, x.dataset.rv)));
   }
   const fmt = (iso) => UI.fmtDate(iso, true);

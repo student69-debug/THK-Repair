@@ -64,7 +64,7 @@
     // turned on = nothing shown (same as Student Life); the line stays until the person allows notifications
     if (st === 'unsupported' || st === 'on') { box.innerHTML = ''; return; }
     box.innerHTML = st === 'off' ? line('bell', 'info', '<b>รับการแจ้งเตือนบนเครื่องนี้</b> · เด้งเตือนทันทีเมื่อมีงานแจ้งซ่อมรอคุณ หรือคำร้องของคุณเปลี่ยนสถานะ แม้ไม่ได้เปิดเว็บ', btn('เปิดการแจ้งเตือน'))
-      : st === 'framed' ? line('bell', 'info', '<b>การแจ้งเตือน</b> เปิดได้เมื่อเข้าระบบจากลิงก์หลัก', '<a class="btn primary sm" href="https://student69-debug.github.io/THK-Repair/" target="_blank" rel="noopener">เปิดลิงก์หลัก</a>')
+      : st === 'framed' ? line('bell', 'info', '<b>การแจ้งเตือน</b> เปิดได้เมื่อเข้าระบบจากลิงก์หลัก', '<a class="btn primary sm" href="' + UI.esc(location.origin + location.pathname) + '" target="_blank" rel="noopener">เปิดลิงก์หลัก</a>')
       : st === 'ios' ? line('smartphone', 'info', `<b>iPhone / iPad:</b> กดปุ่มแชร์ ${icon('share', 'i16')} → <b>เพิ่มไปยังหน้าจอโฮม</b> แล้วเปิด TK-ONE SERVICE จากไอคอนนั้น จึงเปิดการแจ้งเตือนได้ (iOS 16.4 ขึ้นไป)`)
       : line('bell-off', 'warn', '<b>เบราว์เซอร์บล็อกการแจ้งเตือนไว้</b> · เปิดได้ที่การตั้งค่าเว็บไซต์ (รูปแม่กุญแจข้างที่อยู่เว็บ) → การแจ้งเตือน → อนุญาต แล้วโหลดหน้าใหม่');
     UI.refreshIcons();

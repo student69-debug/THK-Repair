@@ -145,20 +145,25 @@
     // one folding group per service (owner, 8 Dec 2026: the sidebar folds, ready for room booking, vehicle requests and safety later)
     const fold = navFold();
     const grp = (id, ic, label, html) => (html ? `<div class="nav-grp${fold.has(id) ? ' folded' : ''}"><button type="button" class="nav-gh" data-fold="${id}" aria-expanded="${!fold.has(id)}" title="${esc(label)}">${icon(ic)}<span>${esc(label)}</span>${icon('chevron-down', 'i16 nav-chev')}</button><div class="nav-gb">${html}</div></div>` : '');
-    $('#nav').innerHTML = a('', 'house', 'หน้าแรก')
+    const hb = $('.home-btn'); if (hb) { hb.classList.toggle('on', route === '' || route.startsWith('?')); if (hb.classList.contains('on')) hb.setAttribute('aria-current', 'page'); else hb.removeAttribute('aria-current'); }
+    // the word "หน้าแรก" left the menu: the round home button in the top bar takes its place (owner, 10 Dec 2026)
+    $('#nav').innerHTML = ''
       + grp('repair', 'wrench', 'แจ้งซ่อมอาคารสถานที่', a('board', 'layout-dashboard', 'ภาพรวมงานซ่อม') + a('new', 'square-pen', 'แจ้งซ่อม') + a('mine', 'list', 'คำร้องของฉัน')
         + (Store.staff() ? `${Store.has('approver') ? a('approve', 'stamp', 'รออนุมัติ') : ''}${Store.has('technician') ? a('work', 'hammer', 'งานของช่าง') : ''}${a('all', 'folder-open', 'ทุกรายการ')}` : ''))
       + grp('svc', 'calendar-check', 'จองห้องประชุม', a('svc', 'layout-dashboard', 'ภาพรวมห้องประชุม') + a('svc/new', 'calendar-plus', 'จองห้องประชุม') + a('svc/mine', 'list-checks', 'คำขอของฉัน')
         + (window.Svc && Svc.loaded && Svc.waiting().length ? a('svc/inbox', 'inbox', `รอฉันดำเนินการ (${Svc.waiting().length})`) : a('svc/inbox', 'inbox', 'รอฉันดำเนินการ'))
         + a('svc/cal', 'calendar-days', 'ปฏิทินรายสัปดาห์') + (Store.isAdmin() ? a('svc/admin', 'settings-2', 'ตั้งค่าห้องประชุม') : ''))
+      + grp('veh', 'car', 'ขอใช้รถโรงเรียน', a('veh', 'car-front', 'ขอใช้รถ (เร็ว ๆ นี้)'))
       + grp('store', 'package', 'คลังพัสดุ', Store.staff() ? a('inv', 'boxes', 'รายการพัสดุ') : '')
       + grp('sys', 'settings', 'ระบบ', Store.isAdmin() ? a('roles', 'users', 'ผู้ใช้และสิทธิ์') : '');
     // phones: floating pill bar like the reference; the full menu stays behind "เมนู"
     const bn = $('#bnav');
     if (bn) {
       const on = (re) => (re.test(route) ? ' class="on" aria-current="page"' : '');
-      bn.innerHTML = `<a href="#/"${on(/^$/)}>${icon('house')}<span>หน้าแรก</span></a><a href="#/board"${on(/^(board|new|mine|approve|work|all|r\/|edit\/)/)}>${icon('wrench')}<span>แจ้งซ่อม</span></a>`
-        + `<a href="#/svc"${on(/^svc/)}>${icon('calendar-check')}<span>ห้องประชุม</span></a><button type="button" data-action="toggle-nav">${icon('menu')}<span>เมนู</span></button>`;
+      // no home here any more (it is the round button in the top bar); ขอใช้รถ takes its place (owner, 10 Dec 2026)
+      bn.innerHTML = `<a href="#/board"${on(/^(board|new|mine|approve|work|all|r\/|edit\/)/)}>${icon('wrench')}<span>แจ้งซ่อม</span></a>`
+        + `<a href="#/svc"${on(/^svc/)}>${icon('calendar-check')}<span>ห้องประชุม</span></a><a href="#/veh"${on(/^veh/)}>${icon('car-front')}<span>ขอใช้รถ</span></a>`
+        + `<button type="button" data-action="toggle-nav">${icon('menu')}<span>เมนู</span></button>`;
     }
   }
   function setPage(title, html) {
@@ -187,10 +192,9 @@
   const bOrder = (b) => { const i = BUILDINGS.indexOf(b); return i < 0 ? 99 : i; };
   function dashHtml() {
     const D = Store.dash;
-    const head = `<div class="dsh-head">
-      <div class="dsh-unit"><b>งานอาคารสถานที่และสาธารณูปโภค</b><span>Facility &amp; Utilities</span></div></div>`;
-    if (D === undefined) return `<div class="card dsh">${head}<div class="muted" style="padding:16px">กำลังโหลดภาพรวม…</div></div>`;
-    if (!D) return `<div class="card dsh">${head}<div class="notice warn" style="margin:12px">ภาพรวมยังไม่พร้อม (ผู้ดูแลต้องติดตั้ง repair_dashboard ในฐานข้อมูลก่อน)</div></div>`;
+    const head = `<div class="card-head"><h3>${icon('activity')} คิวกำลังดำเนินการซ่อมขณะนี้</h3><span class="muted small">แยกตามหมวดงาน</span></div>`;
+    if (D === undefined) return `<div class="card dsh">${head}<div class="card-body muted">กำลังโหลดภาพรวม…</div></div>`;
+    if (!D) return `<div class="card dsh">${head}<div class="card-body"><div class="notice warn">ภาพรวมยังไม่พร้อม (ผู้ดูแลต้องติดตั้ง repair_dashboard ในฐานข้อมูลก่อน)</div></div></div>`;
     const visible = new Set(Store.list.map((x) => x.id));
     // the queue: per type of job, first = the job the team is on now, the rest = next in line (order made by the database)
     const cards = DCAT.map(([k, label, ic, col]) => {
@@ -218,13 +222,12 @@
     const segs = total ? DCAT.map(([k, , , col]) => { const p = (Number(D.by_category[k] || 0) / total) * 100; const s = p ? `<circle r="15.915" cx="21" cy="21" fill="none" stroke="${col}" stroke-width="7" stroke-dasharray="${p.toFixed(3)} ${(100 - p).toFixed(3)}" stroke-dashoffset="${(25 - acc).toFixed(3)}"></circle>` : ''; acc += p; return s; }).join('') : '';
     const legend = DCAT.map(([k, l, , col]) => { const n = Number((D.by_category || {})[k] || 0); return `<div><i style="background:${col}"></i>${esc(l)} <b>${n}</b>${total ? ` <span class="muted small">(${((n / total) * 100).toFixed(1)}%)</span>` : ''}</div>`; }).join('');
     const st = D.by_status || {};
-    return `<div class="card dsh">${head}
-      <h3 class="dsh-t">คิวกำลังดำเนินการซ่อมขณะนี้ (แยกตามหมวดงาน)</h3><div class="dsh-qs">${cards}</div>
-      <div class="dsh-two"><div><h3 class="dsh-t l">สถิติการแจ้งซ่อมสะสมแยกตามอาคารและประเภทงาน</h3>
-          <div class="dsh-leg">${DCAT.map(([, l, , col]) => `<span><i style="background:${col}"></i>${esc(l)}</span>`).join('')}</div>${bars}</div>
-        <div><h3 class="dsh-t l">สัดส่วนประเภทงานซ่อมทั้งหมด</h3><div class="dsh-pie"><div class="dsh-donut"><svg viewBox="0 0 42 42" aria-hidden="true"><circle r="15.915" cx="21" cy="21" fill="none" stroke="#e6e8ef" stroke-width="7"></circle>${segs}</svg><div><b>${total.toLocaleString('th-TH')}</b><span>งานทั้งหมด</span></div></div>
-          <div class="dsh-pl">${legend}<div class="muted small" style="margin-top:6px">เสร็จแล้ว ${st.completed || 0} · ไม่อนุมัติ ${st.rejected || 0} · รออนุมัติ ${st.pending_approval || 0}</div></div></div></div></div>
-      <div class="muted small" style="padding:0 16px 12px">ข้อมูล ณ ${fmtDate(D.at, true)} · อัปเดตทุก 1 นาที</div></div>`;
+    return `<div class="card dsh">${head}<div class="dsh-qs">${cards}</div>
+        <div class="muted small dsh-at">ข้อมูล ณ ${fmtDate(D.at, true)} · อัปเดตทุก 1 นาที</div></div>
+      <div class="svc-dgrid dsh-grid"><div class="card"><div class="card-head"><h3>${icon('chart-bar')} สถิติการแจ้งซ่อมสะสม แยกตามอาคารและประเภทงาน</h3></div><div class="card-body">
+          <div class="dsh-leg">${DCAT.map(([, l, , col]) => `<span><i style="background:${col}"></i>${esc(l)}</span>`).join('')}</div>${bars}</div></div>
+        <div class="card"><div class="card-head"><h3>${icon('chart-pie')} สัดส่วนประเภทงานซ่อม</h3></div><div class="card-body"><div class="dsh-pie"><div class="dsh-donut"><svg viewBox="0 0 42 42" aria-hidden="true"><circle r="15.915" cx="21" cy="21" fill="none" stroke="#e6eef0" stroke-width="7"></circle>${segs}</svg><div><b>${total.toLocaleString('th-TH')}</b><span>งานทั้งหมด</span></div></div>
+          <div class="dsh-pl">${legend}<div class="muted small" style="margin-top:6px">เสร็จแล้ว ${st.completed || 0} · ไม่อนุมัติ ${st.rejected || 0} · รออนุมัติ ${st.pending_approval || 0}</div></div></div></div></div></div>`;
   }
 
   /* ---- pages ---- */
@@ -281,15 +284,14 @@
     const busy = new Set((cal || []).filter((e) => e.room_id && new Date(e.span_from) <= now && new Date(e.span_to) > now).map((e) => e.room_id));
     const openQ = D ? (D.queue || []).length : null;
     const n = (v) => (v === null || v === undefined ? '–' : v);
-    const tile = (cls, ic, name, sub, stats, href, soon) => `<${soon ? 'div' : `a href="${href}"`} class="hm-tile ${cls}${soon ? ' soon' : ''}">
-        <div class="hm-tile-h"><span class="hm-tile-ic">${icon(ic)}</span><span><b>${esc(name)}</b><small>${esc(sub)}</small></span>${soon ? '<span class="badge b-neutral">เร็ว ๆ นี้</span>' : icon('arrow-right', 'i16 hm-go')}</div>
+    const tile = (cls, ic, name, sub, stats, href, soon, tag) => `<${soon ? 'div' : `a href="${href}"`} class="hm-tile ${cls}${soon ? ' soon' : ''}">
+        <div class="hm-tile-h"><span class="hm-tile-ic">${icon(ic)}</span><span><b>${esc(name)}</b><small>${esc(sub)}</small></span>${soon ? '<span class="badge b-neutral">เร็ว ๆ นี้</span>' : tag ? `<span class="badge b-info">${esc(tag)}</span>` : icon('arrow-right', 'i16 hm-go')}</div>
         ${stats.length ? `<div class="hm-tile-n">${stats.map(([v, l]) => `<div><strong>${esc(n(v))}</strong><span>${esc(l)}</span></div>`).join('')}</div>` : ''}</${soon ? 'div' : 'a'}>`;
     const tiles = [
       tile('t-repair', 'wrench', 'แจ้งซ่อมอาคารสถานที่', 'งานอาคารสถานที่และสาธารณูปโภค', [[openQ, 'งานกำลังซ่อม (ทั้งโรงเรียน)'], [mine.filter((x) => OPEN.includes(x.status)).length, 'คำร้องของฉันที่ยังไม่เสร็จ']], '#/board'),
       tile('t-room', 'calendar-check', 'จองห้องประชุม', 'ห้องประชุม 4 ห้อง และบริการเสริม', svcOn ? [[cal ? cal.length : null, 'การจองวันนี้'], [cal ? rooms.filter((r) => !busy.has(r.id)).length : null, `ห้องว่างตอนนี้ (จาก ${rooms.length})`]] : [], '#/svc'),
       Store.staff() ? tile('t-store', 'package', 'คลังพัสดุ', 'วัสดุ / อะไหล่ สำหรับงานซ่อม', [[Store.items.length, 'รายการ'], [low.length || (Store.keeper() ? 0 : null), 'ใกล้หมด / หมด']], '#/inv') : '',
-      tile('t-car', 'car', 'ขอใช้รถ', 'กำลังพัฒนา', [], '', true),
-      tile('t-safe', 'shield-check', 'งานความปลอดภัย', 'กำลังพัฒนา', [], '', true),
+      tile('t-car', 'car-front', 'ขอใช้รถโรงเรียน', 'ไปราชการ · จองคิวรถ · ใบขออนุญาต', [], '#/veh', false, 'เร็ว ๆ นี้'),
     ].join('');
     const roomsToday = !svcOn ? '<p class="muted">ยังไม่เปิดใช้</p>' : !cal ? '<p class="muted">กำลังโหลด…</p>'
       : cal.length ? cal.map((e) => `<div class="hm-row"><span class="hm-time">${esc(t0(e.starts_at))}–${esc(t0(e.ends_at))}</span><span class="grow"><b>${esc(e.title)}</b><small>${esc(e.room_name || 'สถานที่อื่น')}</small></span>${new Date(e.span_from) <= now && new Date(e.span_to) > now ? '<span class="badge b-info">กำลังใช้</span>' : ''}</div>`).join('')
@@ -309,9 +311,10 @@
       ...(svcOn ? [['s3', `<div class="cr-main"><span class="cr-kicker">${icon('calendar-check', 'i16')}จองห้องประชุม</span><h2>${nextEv ? `ถัดไป ${esc(t0(nextEv.starts_at))} น. · ${esc(nextEv.title)}` : 'วันนี้ไม่มีการจองห้องที่เหลือ'}</h2><p>${nextEv ? esc(nextEv.room_name || 'สถานที่อื่น') : 'จองห้องได้ตั้งแต่วันนี้'}</p></div>
         <div class="cr-nums">${num(cal ? cal.length : null, 'การจองวันนี้')}${num(cal ? rooms.filter((r) => !busy.has(r.id)).length : null, `ห้องว่างตอนนี้ / ${rooms.length}`)}</div>
         <div class="cr-acts"><a class="btn" href="#/svc">${icon('calendar-days')}ตารางห้อง</a><a class="btn out" href="#/svc/new">${icon('calendar-plus')}จองห้อง</a></div>`]] : []),
-      ['s4', `<div class="cr-main"><span class="cr-kicker">${icon('rocket', 'i16')}เร็ว ๆ นี้</span><h2>ขอใช้รถ · งานความปลอดภัย</h2><p>บริการใหม่ของกลุ่มบริหารงานทั่วไป กำลังพัฒนา</p></div>`],
+      ['s4', `<div class="cr-main"><span class="cr-kicker">${icon('rocket', 'i16')}เร็ว ๆ นี้</span><h2>ขอใช้รถโรงเรียนไปราชการ</h2><p>จองคิวรถ แนบหนังสือที่ผู้อำนวยการอนุมัติ ออกใบขออนุญาตเป็น PDF</p></div>
+        <div class="cr-acts"><a class="btn" href="#/veh">${icon('car-front')}ดูรายละเอียด</a></div>`],
     ];
-    setPage('หน้าแรก', `${carousel('hm-cr', slides)}
+    setPage('TK-ONE SERVICE', `${carousel('hm-cr', slides)}
       ${window.Push ? Push.slot() : ''}
       <div class="card hm-wait"><div class="card-head"><h3>${icon('bell-ring')} รอคุณดำเนินการ${waits.length ? ` <span class="badge b-danger">${waits.length}</span>` : ''}</h3></div><div class="card-body">
         ${waits.length ? waits.slice(0, 12).map((w) => `<a class="hm-row" href="${esc(w.href)}"><span class="hm-mod">${icon(w.ic, 'i16')}${esc(w.mod)}</span><span class="grow">${esc(w.text)}</span><span class="badge b-warning">${esc(w.st)}</span></a>`).join('')
@@ -322,23 +325,39 @@
         <div class="card"><div class="card-head"><h3>${icon('history')} คำร้องแจ้งซ่อมล่าสุดของฉัน</h3><a class="small" href="#/mine">ทั้งหมด →</a></div><div class="card-body">${myRepairs}</div></div></div>`);
     bindCarousel('hm-cr');
   }
-  /* ---- ภาพรวมงานซ่อม (the old home, moved into the repair menu; owner, 9 Dec 2026) ---- */
+  /* ---- ภาพรวมงานซ่อม (the old home, moved into the repair menu; owner, 9 Dec 2026).
+     10 Dec 2026 (owner: "ปรับ card และส่วนที่แสดงภาพรวมงานซ่อม ให้อยู่ใน mood ของภาพรวมห้องประชุม"): same header, gradient number cards and white cards as #/svc ---- */
   function board() {
     if (Store.dash === undefined) Store.loadDash().then(() => { if (/^#\/board/.test(location.hash)) board(); });
     const L = Store.list, mine = L.filter((x) => x.requester_id === me());
-    const cards = [card('คำร้องของฉันที่ยังไม่เสร็จ', mine.filter((x) => OPEN.includes(x.status)).length, 'mine', 'tone-navy', 'list')];
-    if (Store.has('approver')) cards.push(card('รออนุมัติ', L.filter(canApprove).length, 'approve', 'tone-amber', 'stamp'));
-    if (Store.has('approver') || Store.has('admin')) cards.push(card('อนุมัติแล้ว รอมอบหมายช่าง', L.filter((x) => x.status === 'approved').length, 'all?st=approved', 'tone-blue', 'user-plus'));
-    if (Store.has('technician')) cards.push(card('งานของฉัน (ช่าง)', L.filter((x) => x.assign_to === me() && ['assigned', 'in_progress', 'waiting_procurement'].includes(x.status)).length, 'work', 'tone-green', 'wrench'));
-    if (Store.staff()) cards.push(card('กำลังดำเนินการทั้งหมด', L.filter((x) => ['assigned', 'in_progress', 'waiting_procurement'].includes(x.status)).length, 'all?st=open', 'tone-navy', 'hammer'));
-    if (Store.keeper()) cards.push(card('พัสดุใกล้หมด / หมด', Store.items.filter(isLow).length, 'inv?low=1', 'tone-amber', 'triangle-alert'));
+    const st = (cls, ic, label, n, sub, href) => `<a class="svc-st ${cls}" href="#/${href}"><span class="svc-st-ic">${icon(ic)}</span><span><b>${esc(label)}</b><strong>${n}</strong><small>${esc(sub)}</small></span></a>`;
+    const cards = [st('blue', 'list', 'คำร้องของฉัน', mine.filter((x) => OPEN.includes(x.status)).length, 'ที่ยังไม่เสร็จ', 'mine')];
+    if (Store.has('approver')) cards.push(st('orange', 'stamp', 'รออนุมัติ', L.filter(canApprove).length, 'รอคุณลงนามอนุมัติ', 'approve'));
+    if (Store.has('approver') || Store.has('admin')) cards.push(st('purple', 'user-plus', 'รอมอบหมายช่าง', L.filter((x) => x.status === 'approved').length, 'อนุมัติแล้ว', 'all?st=approved'));
+    if (Store.has('technician')) cards.push(st('green', 'wrench', 'งานของฉัน (ช่าง)', L.filter((x) => x.assign_to === me() && ['assigned', 'in_progress', 'waiting_procurement'].includes(x.status)).length, 'ที่ต้องทำ', 'work'));
+    if (Store.staff()) cards.push(st('teal', 'hammer', 'กำลังดำเนินการ', L.filter((x) => ['assigned', 'in_progress', 'waiting_procurement'].includes(x.status)).length, 'ทั้งหมดในระบบ', 'all?st=open'));
+    if (Store.keeper()) cards.push(st('red', 'triangle-alert', 'พัสดุใกล้หมด / หมด', Store.items.filter(isLow).length, 'ควรสั่งซื้อ', 'inv?low=1'));
     const wait = L.filter(waitsOnMe);
-    setPage('ภาพรวมงานซ่อม', `<div class="page-head acts-only"><div class="actions"><a class="btn primary" href="#/new">${icon('plus')}แจ้งซ่อม</a></div></div>
+    const today = new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date());
+    setPage('ภาพรวมงานซ่อม', `<div class="svc-dh"><div><h2>ภาพรวมงานซ่อม</h2><p class="muted">งานอาคารสถานที่และสาธารณูปโภค (${esc(today)})</p></div>
+        <div class="actions"><a class="btn secondary" href="#/mine">${icon('list-checks')}คำร้องของฉัน</a><a class="btn primary" href="#/new">${icon('plus')}แจ้งซ่อม</a></div></div>
+      <div class="svc-sts rp-sts">${cards.join('')}</div>
       ${window.Push ? Push.slot() : ''}
       ${dashHtml()}
-      <div class="cards-row">${cards.join('')}</div>
       <div class="card"><div class="card-head"><h3>${icon('bell-ring')} รอคุณดำเนินการ</h3></div><div class="card-body">${table(wait, 'ไม่มีงานที่รอคุณ')}</div></div>
       <div class="card"><div class="card-head"><h3>${icon('history')} คำร้องล่าสุดของฉัน</h3></div><div class="card-body">${table(mine.slice(0, 20), 'ยังไม่มีคำร้อง · กด "แจ้งซ่อม" เพื่อเริ่ม')}</div></div>`);
+  }
+  /* ---- ขอใช้รถ: placeholder until the owner approves the design (10 Dec 2026) ---- */
+  function vehPage() {
+    const step = (n, t, d) => `<div class="veh-step"><span>${n}</span><div><b>${esc(t)}</b><small>${esc(d)}</small></div></div>`;
+    setPage('ขอใช้รถโรงเรียน', `<div class="svc-dh"><div><h2>ขอใช้รถโรงเรียนไปราชการ</h2><p class="muted">กำลังพัฒนา · รอผู้ดูแลอนุมัติแบบระบบ</p></div></div>
+      <div class="card"><div class="card-body">
+        <div class="notice info">ระบบนี้ยังไม่เปิดใช้ ระหว่างนี้ยื่นขอใช้รถด้วยแบบฟอร์มกระดาษตามเดิม</div>
+        <div class="veh-steps">${step(1, 'กรอกคำขอและแนบหนังสือที่ผู้อำนวยการอนุมัติ', 'วันเวลา สถานที่ จำนวนผู้เดินทาง ระบบตรวจไม่ให้จองรถซ้ำ (ขอก่อนได้ก่อน)')}
+          ${step(2, 'ลงนามอิเล็กทรอนิกส์ตามลำดับ', 'ผู้ขอ → หัวหน้ากลุ่ม/งาน → งานยานพาหนะ (เลือกรถและพนักงานขับ) → รองผู้อำนวยการ')}
+          ${step(3, 'รถไม่ว่าง / ต้องใช้รถใหญ่กว่า', 'งานยานพาหนะบันทึกการจัดซื้อ-จ้างรถลงในเอกสาร ผู้อำนวยการลงนามบนกระดาษ')}
+          ${step(4, 'ใบขออนุญาตใช้รถ PDF', 'ตามแบบฟอร์มของโรงเรียน ฟอนต์ TH Sarabun New 16 พร้อมหน้าคิวการใช้รถ')}</div>
+      </div></div>`);
   }
   function listPage(kind, q) {
     const L = Store.list;
@@ -1053,6 +1072,7 @@
     if (path === 'roles') return rolesPage();
     if (path === 'inv') return invPage(q);
     if (path === 'board') return board();
+    if (path === 'veh') return vehPage();
     // จองห้องประชุม (js/svc.js)
     if ((path === 'svc' || path.startsWith('svc/')) && window.Svc) return Svc.route(path.slice(4), q);
     return home();

@@ -88,7 +88,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261209f` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210b` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
@@ -383,3 +383,28 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
   hidden while the menu or a dialog is open; `.content` gets 96 px bottom room so it never covers the last button.
 - Checked headless (fake database) at 375 / 768 / 1280: 10 pages + 2 dialogs, no JS error, nothing wider than the screen. Note for testing: headless screenshots
   catch dialogs mid fade-in (opacity 0, looks see-through) — a test artifact, the real dialog is solid white. The scrim has no blur (cheaper on phones).
+
+## Round 11 (10 Dec 2026, ?v=20261210b): aqua tone, home button, repair overview like the rooms, seating-plan file
+
+- Owner (4 pictures + 2 PDFs): "ปรับภาพรวมของเว็บก่อนสร้างระบบจองรถ" — 1 home button in the navbar instead of the word หน้าแรก · 2 phone bottom bar without home, add ขอใช้รถ ·
+  3 colours like picture 2 (Pantone 14-4812 Aqua Splash) · 4 seating-plan file for จัดโต๊ะและเก้าอี้ · 5 URL THK-Repair → TK One Services · 6 repair overview in the mood of
+  ภาพรวมห้องประชุม · 7 no card / slide with "งานความปลอดภัย" · 8 vehicle booking (spec + school form + vehicle list).
+- **Tone (theme.css):** the `--navy-*` scale of styles.css is re-pointed to deep teal (#0B3A42 … #1F7A87) with Aqua Splash #85CED1 as `--navy-300` / `--aqua`;
+  page #EEF5F6; gradients, shadows, focus ring, carousel slides, select chevron, theme-color (index.html + manifest) follow. repair.css literals #111770 → var(--navy-800);
+  red titles of the room dashboard → teal. Red stays for danger / "mine" outlines.
+- **Home button:** round `.home-btn` in the top bar (index.html), filled when on `#/`; the sidebar no longer has หน้าแรก; the home page title is "TK-ONE SERVICE".
+  Bottom bar = แจ้งซ่อม / ห้องประชุม / ขอใช้รถ (`#/veh`) / เมนู. Sidebar group "ขอใช้รถโรงเรียน".
+- **`#/veh`** = placeholder page (steps of the planned system, "ยังไม่เปิดใช้"); home tile ขอใช้รถ links there with a "เร็ว ๆ นี้" badge; the safety tile is gone and slide 4 is about vehicles only.
+- **`#/board`** = header like `#/svc` (title, date, คำร้องของฉัน / แจ้งซ่อม), gradient number cards (`.svc-st` blue / orange / purple / green / teal / red, `.rp-sts`
+  auto-fit), the queue in a white card (category accent bar on the left, tinted by status), building bars + donut in two white cards (`.svc-dgrid`).
+- **Seating plan (migration `20261210090000_svc_layout_file.sql`, applied; rolled-back test 9 / 9 PASS):** `svc_bookings.layout_file` / `layout_name`
+  (check: `<id>/layout-<x>.(pdf|jpg|png)`), private bucket `svc-files` (PDF / JPEG / PNG, 10 MB), upload = requester while the booking can change (≤ 20 a day,
+  `private.svc_upload_ok`), read = whoever reads the booking; `svc_set_layout(id, path, name)` (definer, requester only, needs the `tables` service, file must be
+  the caller's own in that folder; null = remove; logged in svc_audit). Drive: `จองห้องประชุม/<พ.ศ.>/<doc_no>/<doc_no>_layout-<x>.<ext>` via the 15-minute retry
+  (drive-sync's BUCKETS does not list svc-files, same as repair-files). Site: the จัดโต๊ะและเก้าอี้ tile shows "แนบผังการจัด" when ticked (images shrunk to JPEG 2400 px,
+  PDF as is), uploaded after svc_save; the request page has a button that opens a 10-minute signed link.
+- **URL:** not renamed yet — renaming the GitHub repo is the owner's step (see the reply of 10 Dec 2026). The code no longer hard-codes the repo name
+  (push.js "เปิดลิงก์หลัก" uses the page's own address). After a rename: Student Life's `#/repair` forward, Supabase Redirect URLs, installed apps and
+  notification sign-ups (service-worker scope) must be redone.
+- **Vehicle booking:** design v2 in `docs/specs/2026-12-10-vehicle-booking-design.md` — waiting for approval, nothing built.
+- Checked headless (fake database) at 375 / 768 / 1280: 10 pages, no JS error, nothing wider than the screen. Found + fixed on the way: push.js used `esc` (not defined there).
