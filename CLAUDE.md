@@ -88,7 +88,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210i` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210j` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
@@ -530,7 +530,7 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
     base-uri / form-action self) + a referrer policy. **A new CDN or service must be added to that CSP or it will not load.** The harness strips the CSP
     (file:// pages).
   - advisors: only the accepted kinds (anon list = Student Life's allowlist; no TK function on it).
-  - **Not fixed (owner / dashboard decisions):** "Confirm email" is off (`mailer_autoconfirm` true; staff are approved by hand in Student Life); no MFA;
+  - **Not fixed (owner / dashboard decisions):** "Confirm email" is off (`mailer_autoconfirm` true; staff are approved by hand in Student Life); MFA now required for TK-ONE admins (round 17);
     there is no alert on unusual sign-ins (Supabase Auth logs exist, but nothing watches them); a backup restore was never tried (Pro daily backups, 7 days);
     CORS on the Supabase API is `*` (normal for Supabase: protection is RLS + the key, not the origin); GitHub Pages cannot send headers
     such as X-Frame-Options (a meta CSP cannot set frame-ancestors).
@@ -540,3 +540,21 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
   (getSession never finishes under headless timing). That made me pull the CSP for one deploy (commit ec439c0) for nothing.
   To check the live page, use CDP `Runtime.evaluate` after ~12 s of real time (a PowerShell ClientWebSocket snippet is in the 10 Dec transcript),
   or load a local copy with `<base href="https://student69-debug.github.io/THK-Repair/">` from file://.
+
+## Round 17 (10 Dec 2026, ?v=20261210j): two-step sign-in (TOTP MFA) for admins
+
+- Owner: "เปิด MFA ให้บัญชีผู้ดูแลระบบ".
+- **Database** (migration `20261210210000_tk_admin_mfa.sql`, applied as tk_admin_mfa): `private.repair_has` counts a repair_roles `admin` row, and `private.veh_has('admin')`
+  counts a veh_roles `admin` row, ONLY when the session's JWT claim `aal` = `aal2` (the person entered an authenticator code). Everything admin goes through these two
+  (svc_admin, veh_admin, tk_status.admin, tk_set_status, repair_set_roles, approve-own, admin RPCs…), so skipping the screen gives no admin power.
+  The same person's other roles (approver, technician, unit roles…) still work at aal1. Rolled-back test 10 / 10 PASS (aal1 refused for repair / svc / veh admin and
+  tk_status; aal2 allowed; a non-admin vehicle role unaffected). Definer, search_path '', no anon unchanged.
+- **Site** (repair.js `mfaScreen`, boot): an account with an admin row (repair_roles or veh_roles) whose session is not aal2 gets the screen before anything else:
+  no verified factor → enrol (`sb.auth.mfa.enroll` TOTP, QR = Supabase's SVG data URL (CSP img-src data: allows it) + the secret for manual entry; old unverified
+  factors are removed first) → 6-digit code → `challengeAndVerify` → boot again as aal2; with a factor → code only. "ใช้งานต่อโดยไม่ใช้สิทธิ์ผู้ดูแล" sets
+  sessionStorage `tk-mfa-skip` (this tab only) and drops 'admin' from Store.roles. Sign-in to Student Life with the same account does NOT ask (Student Life
+  has no check; out of scope).
+- **Lost phone:** remove the factor in Supabase → Authentication → Users → the account → MFA factors (or `delete from auth.mfa_factors where user_id = …`); the next sign-in enrols again.
+- Checked headless (fake auth.mfa in the harness) at 375 / 768 / 1280: enrol + code screens, nothing wider than the screen, buttons 44 px stacked.
+  **Not tried with the real admin account / a real authenticator app** (also not confirmed that TOTP is enabled in the project's Auth settings — it is by default;
+  if enrol fails the screen says so and the admin can carry on without admin rights).
