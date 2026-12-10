@@ -2,12 +2,16 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
+<!-- security, 10 Dec 2026: only our own files, the two CDNs, Google fonts and our Supabase project may run / be fetched (a planted <script> from elsewhere is blocked).
+     A new CDN or service must be added here, or it will silently not load. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com https://cdn.jsdelivr.net https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://rkgieumuwmsfjczradir.supabase.co; connect-src 'self' https://rkgieumuwmsfjczradir.supabase.co wss://rkgieumuwmsfjczradir.supabase.co; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TK-ONE SERVICE · กลุ่มบริหารงานทั่วไป</title>
-<link rel="icon" type="image/png" href="img/favicon.png?v=20261210h">
+<link rel="icon" type="image/png" href="img/favicon.png?v=20261210i">
 <meta name="theme-color" content="#0F4C57">
-<link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=20261210h">
-<link rel="manifest" href="manifest.webmanifest?v=20261210h">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=20261210i">
+<link rel="manifest" href="manifest.webmanifest?v=20261210i">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TK-ONE SERVICE">
@@ -16,16 +20,16 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600;700&family=Sarabun:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
-<link rel="stylesheet" href="css/styles.css?v=20261210h">
-<link rel="stylesheet" href="css/repair.css?v=20261210h">
-<link rel="stylesheet" href="css/theme.css?v=20261210h">
+<link rel="stylesheet" href="css/styles.css?v=20261210i">
+<link rel="stylesheet" href="css/repair.css?v=20261210i">
+<link rel="stylesheet" href="css/theme.css?v=20261210i">
 </head>
 <body>
 <main id="gate" class="gate"><div class="card" style="max-width:420px;margin:auto;padding:28px;text-align:center"><b>TK-ONE SERVICE</b><p class="muted">กำลังโหลด…</p></div></main>
 <div class="shell" hidden>
   <aside class="sidebar" aria-label="เมนูหลัก">
     <a class="brand" href="#/">
-      <div class="brand-mark" aria-hidden="true"><img src="img/logo.png?v=20261210h" alt=""></div>
+      <div class="brand-mark" aria-hidden="true"><img src="img/logo.png?v=20261210i" alt=""></div>
       <div class="brand-text"><b>TK-ONE SERVICE</b><span>กลุ่มบริหารงานทั่วไป<br>ร.ร.ธรรมศาสตร์คลองหลวงวิทยาคม</span></div>
     </a>
     <nav class="nav" id="nav"></nav>
@@ -49,11 +53,11 @@
 <div id="print-sheet"></div>
 <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="js/config.js?v=20261210h"></script>
-<script src="js/ui.js?v=20261210h"></script>
-<script src="js/push.js?v=20261210h"></script>
-<script src="js/svc.js?v=20261210h"></script>
-<script src="js/veh.js?v=20261210h"></script>
-<script src="js/repair.js?v=20261210h"></script>
+<script src="js/config.js?v=20261210i"></script>
+<script src="js/ui.js?v=20261210i"></script>
+<script src="js/push.js?v=20261210i"></script>
+<script src="js/svc.js?v=20261210i"></script>
+<script src="js/veh.js?v=20261210i"></script>
+<script src="js/repair.js?v=20261210i"></script>
 </body>
 </html>

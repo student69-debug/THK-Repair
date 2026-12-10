@@ -73,6 +73,15 @@
     // the person's own repair notices (public.notices: own rows only by RLS), the newest 15 of 30 days, for the bell
     notices: [],
     async loadNotices() {
+      const TAGS = 'tag.like.repair%,tag.eq.inv-low,tag.like.svc%,tag.like.veh%';
+      // the minute refresh asks only "anything newer than the newest I have?" (one id); the list is read again only when there is
+      // (owner, 10 Dec 2026). The 30-day window still moves on: the full read runs at least once an hour.
+      if (this.notices && this.notices.length && this.noticesAt && Date.now() - this.noticesAt < 3600000) {
+        const { data, error } = await sb.from('notices').select('id').or(TAGS).gt('at', this.notices[0].at).limit(1);
+        if (error) throw error;
+        if (!data || !data.length) return;
+      }
+      this.noticesAt = Date.now();
       const since = new Date(Date.now() - 30 * 864e5).toISOString();
       const { data, error } = await sb.from('notices').select('id,title,body,url,tag,at').or('tag.like.repair%,tag.eq.inv-low,tag.like.svc%,tag.like.veh%')
         .gte('at', since).order('at', { ascending: false }).limit(15);
@@ -222,6 +231,21 @@
   const ymdBkk = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(d);
   const thMonth = (ym) => `${TH_MON[Number(ym.slice(5, 7)) - 1]} ${Number(ym.slice(0, 4)) + 543}`;
   const addMonth = (ym, n) => { const d = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1 + n, 1)); return d.toISOString().slice(0, 7); };
+  // several date ranges of one calendar RPC (svc_calendar / veh_calendar) in ONE call when they fit the RPC's 62-day limit:
+  // ranges = [[from, to] | null …] (ymd, Bangkok days); each answer = the events overlapping that range, like a call of its own
+  const calOnce = async (fn, ranges, sKey, eKey) => {
+    const used = ranges.filter(Boolean), dayMs = (d) => new Date(d + 'T00:00:00+07:00').getTime();
+    if (!used.length) return ranges.map(() => null);
+    const lo = used.map((r) => r[0]).sort()[0], hi = used.map((r) => r[1]).sort().pop();
+    if ((dayMs(hi) - dayMs(lo)) / 864e5 > 62) return Promise.all(ranges.map((r) => (r ? sb.rpc(fn, { p_from: r[0], p_to: r[1] }) : null)));
+    const all = await sb.rpc(fn, { p_from: lo, p_to: hi });
+    return ranges.map((r) => {
+      if (!r) return null;
+      if (all.error) return { data: null, error: all.error };
+      const a = dayMs(r[0]), b = dayMs(r[1]) + 864e5;
+      return { data: (all.data || []).filter((x) => new Date(x[sKey]).getTime() < b && new Date(x[eKey]).getTime() > a), error: null };
+    });
+  };
   const monthDays = (ym) => [`${ym}-01`, `${ym}-${String(new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).getUTCDate()).padStart(2, '0')}`];
   /* month calendar: Sunday first; o = { link(e) → href | null, text(e), cls(e), dayHref(ymd) }; phones show a count per day, a tap opens that day */
   function monthGrid(ym, evs, o) {
@@ -1387,7 +1411,7 @@
   }, 60000);
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
   // shared with js/svc.js (จองห้องประชุม)
-  window.TK = { Store, setPage, me, DEPTS, render, signPad, signField, trimSignImg, donut, kpiHead, monthGrid, thMonth, addMonth, monthRange: monthDays, PAL };
+  window.TK = { Store, setPage, me, DEPTS, render, signPad, signField, trimSignImg, donut, kpiHead, monthGrid, thMonth, addMonth, monthRange: monthDays, PAL, calOnce };
   window.Repair = { _test: { waitsOnMe, CAT, ST, parseInv, jobUsage, isLow, formHtml, pdfName, HEAD_BUILDING } };
   boot();
 })();

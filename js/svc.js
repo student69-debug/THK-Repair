@@ -126,8 +126,8 @@
     // รายวัน / รายเดือน + a donut of the month's room use (owner, 10 Dec 2026)
     const isM = q.get('v') === 'm', month = /^\d{4}-(0[1-9]|1[0-2])$/.test(q.get('m') || '') ? q.get('m') : day.slice(0, 7);
     const [mf, mt] = T().monthRange(month);
-    const [a, bq, mq] = await Promise.all([sb().rpc('svc_calendar', { p_from: td, p_to: addDays(td, 14) }), day === td || isM ? null : sb().rpc('svc_calendar', { p_from: day, p_to: day }),
-      sb().rpc('svc_calendar', { p_from: mf, p_to: mt })]);
+    // next 14 days + the day shown + the month: one svc_calendar call when they fit 62 days (owner, 10 Dec 2026)
+    const [a, bq, mq] = await T().calOnce('svc_calendar', [[td, addDays(td, 14)], day === td || isM ? null : [day, day], [mf, mt]], 'span_from', 'span_to');
     const err = (a.error || (bq && bq.error) || mq.error || {}).message;
     const monthEv = (mq.data || []).filter((e) => e.room_id);
     const near = a.data || [];

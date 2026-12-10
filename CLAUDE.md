@@ -88,7 +88,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210h` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210i` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
@@ -504,3 +504,33 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
 - Round 15b (?v=20261210h, owner: "คำว่ากระดาษทั้งหมดในระบบ ขอใช้รถ ให้ใช้คำว่าเอกสารแทนทั้งหมด"): every "กระดาษ" in js/veh.js → "เอกสาร"
   (history labels บันทึกจากเอกสาร, detail ลงนามบนเอกสาร, the officer's notice); migration `20261210190000_veh_paper_word.sql` (applied) patched the one
   notice text in veh_action ("รอผู้อำนวยการลงนาม (เอกสาร)"; definer / search_path '' / no anon checked after). No stored log row had the word.
+
+## Round 16 (10 Dec 2026, ?v=20261210i): owner's go-ahead on the open items + a security test
+
+- **One calendar call:** `TK.calOnce(fn, ranges, startKey, endKey)` (repair.js) asks svc_calendar / veh_calendar ONCE for the span of all the ranges a page needs
+  (next 14 / 30 days, the day shown, the month) when it fits the RPC's 62-day limit, and cuts the answer per range in the page (same overlap rule as the RPC:
+  svc span_from / span_to, veh starts_at / ends_at); otherwise one call per range as before. Rooms / vehicle overview: 2–3 calls → 1.
+- **Bell:** `Store.loadNotices()` on the 60 s refresh asks only for one id newer than the newest notice held; the 15-row list is read again only when there is
+  one, and at least once an hour (the 30-day window moves on).
+- **Vehicle badge:** `stBadge(x)` in veh.js — status `returned` shows as "อนุญาตแล้ว" unless the vehicle is a pickup, or the viewer is an officer / the driver.
+  The owner confirmed that hiding the requester's return button for non-pickups stays page-only (the database still allows it).
+- **Security test (owner pasted a 15-point checklist):**
+  - catalog: every repair_ / inv_ / svc_ / veh_ / tk_ table has RLS on; `authenticated` = select only on public ones, nothing on private ones; anon nothing; `zz_readonly_guard` on all public ones.
+    Every definer function has `search_path ''`; no anon execute. Buckets repair-files / svc-files / veh-files are private, with a size limit and MIME list.
+    Read = whoever may read the record; upload only by step; no update / delete policies.
+  - **Fixed:** private.svc_counters / private.veh_counters had RLS off (no grants, private schema not served, so nothing was open) → RLS on.
+    Migration `20261210200000_tk_counters_rls.sql`. Numbering still works: the counters belong to postgres, like the functions.
+  - rolled-back behaviour run, 20 / 20 PASS: a plain teacher sees 0 rows of others' repairs / bookings / vehicle requests / stock / audit / files (IDOR);
+    a direct UPDATE, a self-grant of admin, the role RPCs, tk_set_status, approving or cancelling another person's repair, the deputy step and a stock move are all refused;
+    anon is refused on a table, svc_calendar, tk_status and repair_dashboard.
+  - live: http → 301 https, HSTS on (GitHub Pages); REST with the publishable key = 401 on every table and RPC tried; no secret in any commit of the repo
+    (service-role / sb_secret / JWT / private key / LINE / client_secret patterns). XSS scan of repair / svc / veh js: every DB value is escaped (esc, textContent,
+    or escaped downstream by UI.toast / UI.dialog title / UI.confirm / monthGrid).
+  - **Added:** a Content-Security-Policy meta in index.html (only self, unpkg, jsdelivr, cdn.sheetjs, Google fonts, our Supabase https + wss; object-src none;
+    base-uri / form-action self) + a referrer policy. **A new CDN or service must be added to that CSP or it will not load.** The harness strips the CSP
+    (file:// pages).
+  - advisors: only the accepted kinds (anon list = Student Life's allowlist; no TK function on it).
+  - **Not fixed (owner / dashboard decisions):** "Confirm email" is off (`mailer_autoconfirm` true; staff are approved by hand in Student Life); no MFA;
+    there is no alert on unusual sign-ins (Supabase Auth logs exist, but nothing watches them); a backup restore was never tried (Pro daily backups, 7 days);
+    CORS on the Supabase API is `*` (normal for Supabase: protection is RLS + the key, not the origin); GitHub Pages cannot send headers
+    such as X-Frame-Options (a meta CSP cannot set frame-ancestors).

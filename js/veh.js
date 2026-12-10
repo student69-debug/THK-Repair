@@ -40,6 +40,10 @@
     : `${thDate(x.starts_at)} ${bkkTime(x.starts_at)} – ${thDate(x.ends_at)} ${bkkTime(x.ends_at)} น.`) : '-');
   const people = (x) => (Number(x.staff_n) || 0) + (Number(x.student_n) || 0);
   const veh = (id) => V.vehicles.find((v) => v.id === id);
+  // owner, 10 Dec 2026: "คืนรถแล้ว" is shown only for the pickup (the requester hands it back); vans / truck: their driver returns them, so
+  // the requester and other staff keep seeing "อนุญาตแล้ว" until the officer closes the job. Officers and the driver see the real step.
+  const isPickup = (x) => { const c = veh(x.vehicle_id); return c ? /กระบะ/.test(c.kind || '') : x.want_kind === 'รถกระบะ'; };
+  const stBadge = (x) => badge(x.status === 'returned' && !isPickup(x) && !officer() && x.driver_user !== me() ? 'approved' : x.status);
   const vehName = (v) => (v ? `${v.kind} ${v.plate}` : '');
   const pic = (p, attrs = 'alt=""') => UI.picImg(BUCKET, p, attrs);
   const upload = async (id, kind, blob, ext = 'jpg', type = 'image/jpeg') => {
@@ -119,7 +123,7 @@
 
   const table = (list, empty) => (list.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>เลขที่</th><th>ไปที่</th><th>วันเวลา</th><th>คน</th><th>รถ</th><th>สถานะ</th><th></th></tr></thead><tbody>
     ${list.map((x) => `<tr><td>${esc(x.doc_no || 'ร่าง')}</td><td>${esc(x.destination || '-')}<div class="muted small">${esc(x.requester_name || '')}</div></td><td>${esc(when(x))}</td><td>${esc(people(x) || '-')}</td>
-      <td>${esc(x.mode ? (x.mode === 'school' || x.mode === 'shared' ? vehName(veh(x.vehicle_id)) : MODE[x.mode]) : '-')}</td><td>${badge(x.status)}</td>
+      <td>${esc(x.mode ? (x.mode === 'school' || x.mode === 'shared' ? vehName(veh(x.vehicle_id)) : MODE[x.mode]) : '-')}</td><td>${stBadge(x)}</td>
       <td><a class="btn ${waitsOnMe(x) ? 'primary' : 'secondary'} sm" href="#/veh/r/${esc(x.id)}">${icon('arrow-right', 'i16')}เปิด</a></td></tr>`).join('')}
     </tbody></table></div>` : UI.empty(empty, 'car'));
   function listPage(sub) {
@@ -141,8 +145,8 @@
     // รายวัน / รายเดือน + a donut of the month's vehicle use (owner, 10 Dec 2026)
     const isM = q.get('v') === 'm', month = /^\d{4}-(0[1-9]|1[0-2])$/.test(q.get('m') || '') ? q.get('m') : day.slice(0, 7);
     const [mf, mt] = T().monthRange(month);
-    const [a, bq, mq] = await Promise.all([sb().rpc('veh_calendar', { p_from: td, p_to: addDays(td, 30) }), day === td || isM ? null : sb().rpc('veh_calendar', { p_from: day, p_to: day }),
-      sb().rpc('veh_calendar', { p_from: mf, p_to: mt })]);
+    // next 30 days + the day shown + the month: one veh_calendar call when they fit 62 days (owner, 10 Dec 2026)
+    const [a, bq, mq] = await T().calOnce('veh_calendar', [[td, addDays(td, 30)], day === td || isM ? null : [day, day], [mf, mt]], 'starts_at', 'ends_at');
     const err = (a.error || (bq && bq.error) || mq.error || {}).message;
     // trips of the month: one per request that is not riding along on another trip
     const monthEv = (mq.data || []).filter((e) => !e.share_of);
@@ -200,7 +204,7 @@
     const up = near.filter((e) => !e.share_of && new Date(e.ends_at) > now && e.status !== 'done').slice(0, 10);
     const upHtml = up.length ? up.map((e) => `<${canOpen(e) ? `a href="#/veh/r/${esc(e.id)}"` : 'div'} class="svc-up">
         <div class="svc-up-t"><b>${esc(bkkTime(e.starts_at))}</b><small>${esc(bkkTime(e.ends_at))}</small><small>${esc(thDate(e.starts_at))}</small></div>
-        <div class="svc-up-x"><b>${esc(e.destination || '-')}</b><small>${esc(e.vehicle_id ? vehName(veh(e.vehicle_id)) : 'ยังไม่จัดรถ')} · ${esc(e.people)} คน</small></div>${badge(e.status)}</${canOpen(e) ? 'a' : 'div'}>`).join('')
+        <div class="svc-up-x"><b>${esc(e.destination || '-')}</b><small>${esc(e.vehicle_id ? vehName(veh(e.vehicle_id)) : 'ยังไม่จัดรถ')} · ${esc(e.people)} คน</small></div>${stBadge(e)}</${canOpen(e) ? 'a' : 'div'}>`).join('')
       : UI.empty('ยังไม่มีการขอใช้รถใน 30 วันข้างหน้า', 'car');
     T().setPage('ขอใช้รถโรงเรียน', `<div class="svc-dh"><div><h2>คิวการใช้รถ</h2><p class="muted">รถโรงเรียนไปราชการ (${esc(thLong(td))})</p></div>
         <div class="actions"><a class="btn secondary" href="#/veh/mine">${icon('list-checks', 'i16')}คำขอของฉัน</a><a class="btn primary" href="#/veh/new">${icon('plus')}ขอใช้รถ</a></div></div>
@@ -363,7 +367,7 @@
     T().setPage(x.doc_no || 'ร่างคำขอใช้รถ', `<div class="page-head acts-only"><div class="actions" style="flex-wrap:wrap">${btns.join('')}</div></div>
       ${x.message && ['needs_revision'].includes(x.status) ? `<div class="notice warn">${icon('message-square', 'i16')}<span><b>สิ่งที่ต้องแก้:</b> ${esc(x.message)}</span></div>` : ''}
       ${x.status === 'pending_director' && officer() ? `<div class="notice info">${icon('printer', 'i16')}<span>พิมพ์ใบขออนุญาตเสนอผู้อำนวยการลงนามบนเอกสาร แล้วกด "บันทึกผลผู้อำนวยการ" ระบบแจ้งผู้ขอและผู้เกี่ยวข้องทันที</span></div>` : ''}
-      <div class="card"><div class="card-head"><h3>${icon('car-front')} ${esc(x.destination || 'คำขอใช้รถ')}</h3>${badge(x.status)}</div><div class="card-body">${stepHtml}<div class="rp-kv">
+      <div class="card"><div class="card-head"><h3>${icon('car-front')} ${esc(x.destination || 'คำขอใช้รถ')}</h3>${stBadge(x)}</div><div class="card-body">${stepHtml}<div class="rp-kv">
         ${kv('เลขที่', esc(x.doc_no || 'ร่าง (ยังไม่ยื่น)'))}${kv('วันเวลา', esc(when(x)))}
         ${kv('ไปที่', esc([x.destination, x.district && 'เขต/อำเภอ ' + x.district, x.province && 'จังหวัด ' + x.province].filter(Boolean).join(' · ')))}
         ${kv('เพื่อ', esc(x.purpose || ''))}${kv('ตามบันทึกข้อความ', esc(x.memo_ref || ''))}
