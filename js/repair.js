@@ -57,6 +57,19 @@
       if (error) throw error;
       this.list = data || [];
     },
+    // the 60 s refresh: only rows changed since the newest seen (updated_at is set by the tk_touch trigger), merged by id;
+    // 2 minutes of overlap because a transaction stamps now() at its start, not at commit
+    async loadNew() {
+      const seen = this.list.reduce((m, x) => (x.updated_at && x.updated_at > m ? x.updated_at : m), '');
+      if (!seen) return this.load();
+      const since = new Date(new Date(seen).getTime() - 120000).toISOString();
+      const { data, error } = await sb.from('repair_requests').select('*').gte('updated_at', since).order('updated_at', { ascending: false }).limit(500);
+      if (error) throw error;
+      if (!data || !data.length) return;
+      const by = new Map(this.list.map((x) => [x.id, x]));
+      data.forEach((x) => by.set(x.id, x));
+      this.list = [...by.values()].sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0)).slice(0, 500);
+    },
     // the person's own repair notices (public.notices: own rows only by RLS), the newest 15 of 30 days, for the bell
     notices: [],
     async loadNotices() {
@@ -203,8 +216,8 @@
     const legend = segs.map(([l, v, col, extra]) => `<div><i style="background:${col}"></i>${esc(l)} <b>${Number(v || 0).toLocaleString('th-TH')}</b>${total ? ` <span class="muted small">(${((Number(v || 0) / total) * 100).toFixed(1)}%)</span>` : ''}${extra ? ` <span class="muted small">· ${esc(extra)}</span>` : ''}</div>`).join('');
     return `<div class="dsh-pie"><div class="dsh-donut"><svg viewBox="0 0 42 42" aria-hidden="true"><circle r="15.915" cx="21" cy="21" fill="none" stroke="#e6eef0" stroke-width="7"></circle>${arcs}</svg><div><b>${esc(big)}</b><span>${esc(small)}</span></div></div><div class="dsh-pl">${legend}${foot}</div></div>`;
   }
-  // kpis = [[label, value, colour]]; the first is the total
-  const kpiRow = (kpis) => `<div class="kpi-row">${kpis.map(([l, v, col], k) => `<div class="kpi${k ? '' : ' all'}" style="--c:${col}"><strong>${esc(Number(v || 0).toLocaleString('th-TH'))}</strong><span>${esc(l)}</span></div>`).join('')}</div>`;
+  // a counter at the top right of a card head (owner, 10 Dec 2026: like the old board's "จำนวนงาน 1,458")
+  const kpiHead = (label, n, sub = '') => `<div class="kpi-h"><span>${esc(label)}${sub ? ' · ' + esc(sub) : ''}</span><strong>${esc(Number(n || 0).toLocaleString('th-TH'))}</strong></div>`;
   const TH_MON = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
   const ymdBkk = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(d);
   const thMonth = (ym) => `${TH_MON[Number(ym.slice(5, 7)) - 1]} ${Number(ym.slice(0, 4)) + 543}`;
@@ -253,18 +266,17 @@
     const bars = rows.length ? rows.map(([b, m, t]) => `<div class="dsh-row"><div class="dsh-bl">${esc(b)}</div><div class="dsh-bar">
         ${DCAT.filter(([k]) => m[k]).map(([k, l, , col]) => `<span style="width:${(m[k] / max) * 100}%;background:${col}" title="${esc(l)} ${m[k]}">${m[k]}</span>`).join('')}<em>${t}</em></div></div>`).join('')
       : '<div class="muted">ยังไม่มีการแจ้งซ่อม</div>';
-    // share of each type of job (donut) + KPI counters: all jobs and each type (owner, 10 Dec 2026)
+    // share of each type of job (donut) + the job counter at the top right of the card (owner, 10 Dec 2026)
     const bc = D.by_category || {};
     const total = DCAT.reduce((s, [k]) => s + Number(bc[k] || 0), 0);
     const st = D.by_status || {};
-    const pie = kpiRow([['งานทั้งหมด', total, 'var(--navy-700)'], ...DCAT.map(([k, l, , col]) => [l.replace(/^งาน/, ''), bc[k], col])])
-      + donut(DCAT.map(([k, l, , col]) => [l, bc[k], col]), total.toLocaleString('th-TH'), 'งานทั้งหมด',
+    const pie = donut(DCAT.map(([k, l, , col]) => [l, bc[k], col]), total.toLocaleString('th-TH'), 'งานทั้งหมด',
         `<div class="muted small" style="margin-top:6px">เสร็จแล้ว ${Number(st.completed || 0)} · ไม่อนุมัติ ${Number(st.rejected || 0)} · รออนุมัติ ${Number(st.pending_approval || 0)}</div>`);
     return `<div class="card dsh">${head}<div class="dsh-qs">${cards}</div>
         <div class="muted small dsh-at">ข้อมูล ณ ${fmtDate(D.at, true)} · อัปเดตทุก 1 นาที</div></div>
       <div class="svc-dgrid dsh-grid"><div class="card"><div class="card-head"><h3>${icon('chart-bar')} สถิติการแจ้งซ่อมสะสม แยกตามอาคารและประเภทงาน</h3></div><div class="card-body">
           <div class="dsh-leg">${DCAT.map(([, l, , col]) => `<span><i style="background:${col}"></i>${esc(l)}</span>`).join('')}</div>${bars}</div></div>
-        <div class="card"><div class="card-head"><h3>${icon('chart-pie')} สัดส่วนประเภทงานซ่อม</h3></div><div class="card-body">${pie}</div></div></div>`;
+        <div class="card"><div class="card-head"><h3>${icon('chart-pie')} สัดส่วนประเภทงานซ่อม</h3>${kpiHead('จำนวนงาน', total)}</div><div class="card-body">${pie}</div></div></div>`;
   }
 
   /* ---- pages ---- */
@@ -471,7 +483,7 @@
     $('#rq-draft').addEventListener('click', async () => {
       if (!f.category.value || !f.item.value.trim()) return UI.toast('เลือกประเภทงานและกรอกรายการที่ต้องการซ่อมก่อน', 'error');
       busy(true);
-      try { await Store.save(payload(false)); await Store.load(); UI.toast('บันทึกร่างแล้ว', 'success'); location.hash = '#/r/' + id; } catch (err) { UI.toast(err.message, 'error'); } finally { busy(false); }
+      try { await Store.save(payload(false)); await Store.loadNew(); UI.toast('บันทึกร่างแล้ว', 'success'); location.hash = '#/r/' + id; } catch (err) { UI.toast(err.message, 'error'); } finally { busy(false); }
     });
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -489,7 +501,7 @@
         const p = payload(true);
         if (!x) await Store.save({ ...p, submit: false }); // the draft first, so the signature upload belongs to a request of this person
         p.sign = await Store.upload(id, 'sign-req', await pad.blob());
-        const r = await Store.save(p); await Store.load();
+        const r = await Store.save(p); await Store.loadNew();
         UI.toast(`ส่งคำร้องแล้ว เลขที่ ${r.doc_no}`, 'success'); location.hash = '#/r/' + id;
       } catch (err) { UI.toast(err.message, 'error'); } finally { busy(false); }
     });
@@ -567,7 +579,7 @@
     if (jobInv) fillJobInv(x);
   }
 
-  async function after(msg, id) { await Store.load(); UI.toast(msg, 'success'); render(); }
+  async function after(msg, id) { await Store.loadNew(); UI.toast(msg, 'success'); render(); }
   async function doAct(x, a) {
     try {
       if (a === 'print') return printForm(x);
@@ -1365,8 +1377,8 @@
     // the dashboard only while the home page is shown
     const onHome = isHome() || /^#\/board/.test(location.hash);
     const dashKey = () => JSON.stringify(Store.dash ? { ...Store.dash, at: 0 } : null), dashBefore = dashKey();
-    try { await Promise.all([Store.load(), inv ? Store.loadItems() : null, checkNotices(), onHome ? Store.loadDash() : null,
-      window.Veh && Veh.loaded ? Veh.loadList().catch(() => {}) : null]); } catch (e) { return; }
+    try { await Promise.all([Store.loadNew(), inv ? Store.loadItems() : null, checkNotices(), onHome ? Store.loadDash() : null,
+      window.Veh && Veh.loaded ? (Veh.loadNew || Veh.loadList)().catch(() => {}) : null]); } catch (e) { return; }
     if (onHome && dashKey() !== dashBefore) return render();
     // the portal's "today" room list is re-read by home() itself (at most once a minute)
     if (isHome() && window.Svc && Svc.loaded) { Svc.loadList().then(() => { if (isHome()) home(); }).catch(() => {}); return; }
@@ -1375,7 +1387,7 @@
   }, 60000);
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
   // shared with js/svc.js (จองห้องประชุม)
-  window.TK = { Store, setPage, me, DEPTS, render, signPad, signField, trimSignImg, donut, kpiRow, monthGrid, thMonth, addMonth, monthRange: monthDays, PAL };
+  window.TK = { Store, setPage, me, DEPTS, render, signPad, signField, trimSignImg, donut, kpiHead, monthGrid, thMonth, addMonth, monthRange: monthDays, PAL };
   window.Repair = { _test: { waitsOnMe, CAT, ST, parseInv, jobUsage, isLow, formHtml, pdfName, HEAD_BUILDING } };
   boot();
 })();

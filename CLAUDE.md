@@ -88,7 +88,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210e` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210f` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
@@ -463,7 +463,7 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
   maintenance → the sign-in-style screen "ปิดปรับปรุงระบบชั่วคราว" (retry / sign out) at boot or within ≤ 1 min (the 60 s refresh reads tk_status;
   not while a form / dialog is open — the database refuses their send anyway); switched off → their page reloads. Admins see a yellow banner on every page.
   **"Stop the deploy":** GitHub Pages publishes every push; there is no pause switch on our side — use maintenance mode while changing things.
-- Shared pieces in repair.js exported on `TK`: `donut(segs, big, small, foot)`, `kpiRow`, `monthGrid(ym, events, {link, text, cls, dayHref})` (Sunday first; phones show a
+- Shared pieces in repair.js exported on `TK`: `donut(segs, big, small, foot)`, `kpiHead` (round 14; was kpiRow), `monthGrid(ym, events, {link, text, cls, dayHref})` (Sunday first; phones show a
   count per day, tap = day view), `thMonth`, `addMonth`, `monthRange` (= `monthDays`, ymd strings; the inventory page has its own `monthRange`), `PAL`.
 - ภาพรวมงานซ่อม: building bars sorted most → least (ties by the form's order); donut card has KPI counters (all jobs full width + each type); donut centred on phones.
 - ภาพรวมห้องประชุม / คิวการใช้รถ: tabs รายวัน / รายเดือน (`?v=m&m=YYYY-MM`), month grid, and a donut card "ภาพรวมการใช้ห้อง / การใช้รถ" for the month shown
@@ -471,3 +471,22 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
 - Home carousel slide 1 has a third button **ขอใช้รถ**.
 - Checked headless (fake database) at 375 / 768 / 1280: home, board, svc day + month, veh day + month, sys, maintenance screen, closed form — no JS error,
   nothing wider than the screen; the maintenance note is escaped. **Not tried with real accounts.**
+
+## Round 14 (10 Dec 2026, ?v=20261210f): header counter, speed, review dialog fix
+
+- Owner: the KPI row of round 13 was not wanted — "like the top right of picture 2" = the old board's small "จำนวนงาน" + big number in the card HEADER.
+  `kpiHead(label, n, sub)` (exported on TK, css `.kpi-h`) sits at the right of the card head: สัดส่วนประเภทงานซ่อม "จำนวนงาน", ภาพรวมการใช้ห้อง
+  "จำนวนการจอง · <month>", ภาพรวมการใช้รถ "จำนวนเที่ยวรถ · <month>". The kpi-row CSS is gone.
+- **Bug "ความเห็นฝ่าย (ครั้งที่ 1)" dialog collapsed to a thin bar:** round 13's legend swatch class `.lg` matched `.dialog.lg` (styles.css's large dialog size).
+  Legend rules are now `i.lg…`. **Never give a new element a class that styles.css already uses for a size / layout (`.lg`, `.grid`, `.sm`…).**
+- **Speed (owner: "ข้อเสนอด้านความเร็ว คุณจัดการได้เลย"):**
+  - migration `20261210160000_tk_incremental_refresh.sql` (applied): trigger `private.tk_touch` sets updated_at = now() on every UPDATE of
+    repair_requests / veh_requests / svc_bookings (not callable by users) + an updated_at index on each.
+  - repair.js `Store.loadNew()` = only rows with updated_at ≥ newest seen − 2 min (overlap: now() is the transaction start), merged by id, kept to 500 newest;
+    used by the 60 s refresh and after every save / action (sign-in still reads the 500 newest). veh.js `V.loadNew()` the same (full re-read every 10 min,
+    so trips that left the 60-day window drop out).
+  - svc.js: the list is windowed like vehicles (60 days + drafts + every open status, ≤ 300; `S.one(id)` reads one booking + services + opinions for a link
+    to an older one, after a re-check, an opinion or a decision — was the whole list each time); a page drawn again within 20 s reuses the list and shows
+    no "กำลังโหลด…"; after a save the list is marked stale (`S.at = 0`).
+  - Not done (next): one svc_calendar / veh_calendar call when the day range and the month range overlap; reading notices only when the bell count changed.
+- Checked headless (fake database) at 375 / 768 / 1280: board, svc day / month / mine / detail + review dialog, veh day / month — no JS error, nothing wider.

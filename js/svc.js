@@ -51,21 +51,40 @@
     S.rooms = rm.data || []; S.cats = ct.data || []; S.myRoles = rl.data || [];
     S.loaded = true;
   };
+  // only what matters now: events from 60 days ago on, drafts (no date) and anything still in the flow, whatever its date;
+  // an older booking opened by link is read on its own (S.one)
+  const OPEN_SVC = ['draft', 'pending_review', 'needs_revision', 'info_requested', 'ready_for_approval', 'approved', 'in_preparation', 'ready'];
   S.loadList = async () => {
-    const { data, error } = await sb().from('svc_bookings').select('*').order('starts_at', { ascending: false, nullsFirst: true }).limit(300);
+    const since = new Date(Date.now() - 60 * 864e5).toISOString();
+    const { data, error } = await sb().from('svc_bookings').select('*')
+      .or(`starts_at.gte.${since},starts_at.is.null,status.in.(${OPEN_SVC.join(',')})`)
+      .order('starts_at', { ascending: false, nullsFirst: true }).limit(300);
     if (error) throw error;
-    S.list = data || [];
+    S.list = data || []; S.at = Date.now();
     const ids = S.list.map((b) => b.id);
     if (!ids.length) { S.services = []; S.reviews = []; return; }
     const [sv, rv] = await Promise.all([sb().from('svc_booking_services').select('*').in('booking_id', ids), sb().from('svc_reviews').select('*').in('booking_id', ids)]);
     S.services = sv.data || []; S.reviews = rv.data || [];
   };
-  const ready = async () => { if (!S.loaded) await S.init(); await S.loadList(); };
+  // one booking + its services + opinions (after an action, a re-check, or a link to an older booking): 3 small reads instead of the whole list
+  S.one = async (id) => {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+    const [bk, sv, rv] = await Promise.all([sb().from('svc_bookings').select('*').eq('id', id).maybeSingle(),
+      sb().from('svc_booking_services').select('*').eq('booking_id', id), sb().from('svc_reviews').select('*').eq('booking_id', id)]);
+    const b = bk.data;
+    S.list = S.list.filter((x) => x.id !== id); S.services = S.services.filter((x) => x.booking_id !== id); S.reviews = S.reviews.filter((x) => x.booking_id !== id);
+    if (!b) return null;
+    S.list.push(b); S.services.push(...(sv.data || [])); S.reviews.push(...(rv.data || []));
+    return b;
+  };
+  // a page drawn again within 20 s (back / forward, tab switch) uses what was read
+  const fresh = () => S.loaded && S.at && Date.now() - S.at < 20000;
+  const ready = async () => { if (!S.loaded) await S.init(); if (!fresh()) await S.loadList(); };
 
   /* ---- pages ---- */
   S.route = async (sub, q) => {
     const setPage = T().setPage;
-    setPage('จองห้องประชุม', '<div class="card"><div class="card-body muted">กำลังโหลด…</div></div>');
+    if (!fresh()) setPage('จองห้องประชุม', '<div class="card"><div class="card-body muted">กำลังโหลด…</div></div>');
     try { await ready(); } catch (e) { return setPage('จองห้องประชุม', `<div class="notice warn">${esc('โหลดข้อมูลไม่สำเร็จ: ' + (e.message || e))}</div>`); }
     if (sub === 'new') return form(null, q);
     if (sub === '') return dash(q);
@@ -143,7 +162,7 @@
     const hrs = (e) => Math.max(0, (Math.min(new Date(e.ends_at), m1) - Math.max(new Date(e.starts_at), m0)) / 36e5);
     const usage = rooms.map((r, k) => { const l = monthEv.filter((e) => e.room_id === r.id); return [r.name, l.length, T().PAL[k % T().PAL.length], `${Math.round(l.reduce((s, e) => s + hrs(e), 0) * 10) / 10} ชม.`]; });
     const okN = monthEv.filter((e) => OK_ST.includes(e.status)).length;
-    const donutCard = `<div class="card"><div class="card-head"><h3>${icon('chart-pie')} ภาพรวมการใช้ห้อง</h3><span class="muted small">${esc(T().thMonth(month))}</span></div><div class="card-body">
+    const donutCard = `<div class="card"><div class="card-head"><h3>${icon('chart-pie')} ภาพรวมการใช้ห้อง</h3>${T().kpiHead('จำนวนการจอง', monthEv.length, T().thMonth(month))}</div><div class="card-body">
         ${T().donut(usage, monthEv.length.toLocaleString('th-TH'), 'การจองทั้งเดือน', `<div class="muted small" style="margin-top:6px">อนุมัติแล้ว ${okN} · รอพิจารณา ${monthEv.length - okN}</div>`)}</div></div>`;
     const viewTabs = `<div class="tabs mv-tabs"><button type="button" class="tab ${isM ? '' : 'active'}" data-href="#/svc?d=${day}">${icon('calendar-days', 'i16')}รายวัน</button><button type="button" class="tab ${isM ? 'active' : ''}" data-href="#/svc?v=m&m=${month}">${icon('calendar-range', 'i16')}รายเดือน</button></div>`;
     const monthView = `<div class="svc-daynav"><a class="btn secondary sm" href="#/svc?v=m&m=${T().addMonth(month, -1)}" aria-label="เดือนก่อน">${icon('chevron-left', 'i16')}</a>
@@ -290,7 +309,7 @@
       try {
         const r = await rpc('svc_save', { p: payload(submit) });
         try { await saveLayout(id, b, f); } catch (e) { UI.toast('บันทึกคำขอแล้ว แต่แนบผังไม่สำเร็จ: ' + e.message, 'error'); }
-        UI.toast(submit ? `ส่งคำขอแล้ว เลขที่ ${r.doc_no}` : 'บันทึกแล้ว', 'success'); location.hash = '#/svc/r/' + id;
+        UI.toast(submit ? `ส่งคำขอแล้ว เลขที่ ${r.doc_no}` : 'บันทึกแล้ว', 'success'); S.at = 0; location.hash = '#/svc/r/' + id;
       }
       catch (e) { UI.toast(e.message, 'error'); } finally { busy(false); }
     };
@@ -300,9 +319,9 @@
 
   /* ---- detail = event overview + pre-approval review dashboard ---- */
   async function detail(id) {
-    let b = S.list.find((x) => x.id === id);
+    let b = S.list.find((x) => x.id === id) || await S.one(id);
     if (!b) return T().setPage('ไม่พบรายการ', `<div class="card"><div class="card-body">${UI.empty('ไม่พบคำขอนี้ หรือคุณไม่มีสิทธิ์ดู', 'search-x')}</div></div>`);
-    if (['pending_review', 'ready_for_approval'].includes(b.status)) { try { await rpc('svc_recheck', { p_id: id }); await S.loadList(); b = S.list.find((x) => x.id === id); } catch (e) { /* keep last result */ } }
+    if (['pending_review', 'ready_for_approval'].includes(b.status)) { try { await rpc('svc_recheck', { p_id: id }); b = (await S.one(id)) || b; } catch (e) { /* keep last result */ } }
     const [ck, au, cal] = await Promise.all([sb().from('svc_checks').select('*').eq('booking_id', id).order('id'), sb().from('svc_audit').select('*').eq('booking_id', id).order('at', { ascending: false }).limit(50),
       b.starts_at ? sb().rpc('svc_calendar', { p_from: bkkDate(b.starts_at), p_to: bkkDate(b.starts_at) }) : Promise.resolve({ data: [] })]);
     const checks = ck.data || [], audit = au.data || [], day = (cal.data || []).filter((e) => e.room_id && e.room_id === b.room_id);
@@ -384,12 +403,12 @@
       onSubmit: async (v) => {
         const answers = Object.fromEntries((CHK[u] || []).map(([k]) => [k, v['a_' + k] === 'on']));
         await rpc('svc_review', { p_id: b.id, p_unit: u, p: { readiness: v.readiness, staff_needed: v.staff_needed || '0', prep_min: v.prep_min || '', note: v.note, answers, setup_min: v.setup_min || '', teardown_min: v.teardown_min || '' } });
-        UI.toast('บันทึกความเห็นแล้ว', 'success'); await S.loadList(); detail(b.id);
+        UI.toast('บันทึกความเห็นแล้ว', 'success'); await S.one(b.id); detail(b.id);
       } });
   }
 
   function decide(b, a, svc) {
-    const go = async (fn, args, msg) => { await rpc(fn, args); UI.toast(msg, 'success'); await S.loadList(); detail(b.id); };
+    const go = async (fn, args, msg) => { await rpc(fn, args); UI.toast(msg, 'success'); await S.one(b.id); detail(b.id); };
     if (a === 'approve') return UI.confirm(`อนุมัติ ${b.doc_no} · ${b.title}? ระบบตรวจซ้ำอีกครั้งก่อนบันทึก`, { title: 'อนุมัติคำขอ', ok: 'อนุมัติ', run: () => go('svc_decide', { p_id: b.id, p_action: 'approve', p: {} }, 'อนุมัติแล้ว') });
     if (a === 'cancel') {
       const own = b.requester_id === me();

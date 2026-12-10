@@ -81,7 +81,20 @@
       .or(`starts_at.gte.${since},starts_at.is.null,status.in.(${OPEN.join(',')},needs_revision)`)
       .order('starts_at', { ascending: false, nullsFirst: true }).limit(300);
     if (error) throw error;
-    V.list = data || []; V.at = Date.now();
+    V.list = data || []; V.at = V.full = Date.now();
+  };
+  // the 60 s refresh / after an action: only rows changed since the newest seen (tk_touch trigger), merged by id; full read every 10 minutes
+  V.loadNew = async () => {
+    const seen = V.list.reduce((m, x) => (x.updated_at && x.updated_at > m ? x.updated_at : m), '');
+    if (!seen || !V.full || Date.now() - V.full > 600000) { await V.loadList(); V.full = Date.now(); return; }
+    const since = new Date(new Date(seen).getTime() - 120000).toISOString();
+    const { data, error } = await sb().from('veh_requests').select('*').gte('updated_at', since).limit(300);
+    if (error) throw error;
+    V.at = Date.now();
+    if (!data || !data.length) return;
+    const by = new Map(V.list.map((x) => [x.id, x]));
+    data.forEach((x) => by.set(x.id, x));
+    V.list = [...by.values()].sort((a, b) => (!a.starts_at ? -1 : !b.starts_at ? 1 : a.starts_at < b.starts_at ? 1 : a.starts_at > b.starts_at ? -1 : 0));
   };
   V.one = async (id) => {
     if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
@@ -175,7 +188,7 @@
     const noCar = monthEv.filter((e) => !e.vehicle_id || !cars.some((v) => v.id === e.vehicle_id));
     if (noCar.length) usage.push(segOf(noCar, 'ยังไม่จัดรถ / รถอื่น', '#b8c4cc'));
     const okN = monthEv.filter((e) => ['approved', 'returned', 'done'].includes(e.status)).length;
-    const donutCard = `<div class="card"><div class="card-head"><h3>${icon('chart-pie')} ภาพรวมการใช้รถ</h3><span class="muted small">${esc(T().thMonth(month))}</span></div><div class="card-body">
+    const donutCard = `<div class="card"><div class="card-head"><h3>${icon('chart-pie')} ภาพรวมการใช้รถ</h3>${T().kpiHead('จำนวนเที่ยวรถ', monthEv.length, T().thMonth(month))}</div><div class="card-body">
         ${T().donut(usage, monthEv.length.toLocaleString('th-TH'), 'เที่ยวรถทั้งเดือน', `<div class="muted small" style="margin-top:6px">อนุญาตแล้ว ${okN} · รอลงนาม ${monthEv.length - okN}</div>`)}</div></div>`;
     const viewTabs = `<div class="tabs mv-tabs"><button type="button" class="tab ${isM ? '' : 'active'}" data-href="#/veh?d=${day}">${icon('calendar-days', 'i16')}รายวัน</button><button type="button" class="tab ${isM ? 'active' : ''}" data-href="#/veh?v=m&m=${month}">${icon('calendar-range', 'i16')}รายเดือน</button></div>`;
     const monthView = `<div class="svc-daynav"><a class="btn secondary sm" href="#/veh?v=m&m=${T().addMonth(month, -1)}" aria-label="เดือนก่อน">${icon('chevron-left', 'i16')}</a>
@@ -371,7 +384,7 @@
   }
 
   /* ---- step dialogs ---- */
-  const after = async (x, msg) => { UI.toast(msg, 'success'); await V.loadList(); if (location.hash === '#/veh/r/' + x.id) detail(x.id); else location.hash = '#/veh/r/' + x.id; };
+  const after = async (x, msg) => { UI.toast(msg, 'success'); await V.loadNew(); if (location.hash === '#/veh/r/' + x.id) detail(x.id); else location.hash = '#/veh/r/' + x.id; };
   async function act(x, a) {
     const go = async (action, p, msg) => { await rpc('veh_action', { p_id: x.id, p_action: action, p }); await after(x, msg); };
     if (a === 'print') return printForm(x);
