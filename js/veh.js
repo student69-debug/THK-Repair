@@ -18,8 +18,8 @@
   const WANT = ['ให้งานยานพาหนะเลือก', 'รถตู้โดยสาร', 'รถบรรทุก', 'รถกระบะ'];
   const POSITIONS = ['ครู', 'ครูผู้ช่วย', 'ผู้บริหาร', 'บุคลากร', 'พนักงานราชการ', 'ครูอัตราจ้าง'];
   const ACT = { submit: 'ยื่นคำขอ', edit: 'แก้ไข', edit_key: 'แก้ข้อมูลสำคัญ (ลงนามใหม่)', head_ok: 'หัวหน้ากลุ่มฯ/งาน เห็นชอบ', head_no: 'หัวหน้าส่งกลับแก้ไข',
-    officer: 'งานยานพาหนะจัดรถ', deputy_ok: 'รองผู้อำนวยการเห็นควรอนุญาต', deputy_no: 'รองผู้อำนวยการไม่อนุญาต', director_ok: 'ผู้อำนวยการอนุญาต (บันทึกจากกระดาษ)',
-    director_no: 'ผู้อำนวยการไม่อนุญาต (บันทึกจากกระดาษ)', revise: 'ส่งกลับแก้ไข', cancel: 'ยกเลิก', return: 'คืนรถ', return_ok: 'ตรวจรับรถคืน · ปิดงาน' };
+    officer: 'งานยานพาหนะจัดรถ', deputy_ok: 'รองผู้อำนวยการเห็นควรอนุญาต', deputy_no: 'รองผู้อำนวยการไม่อนุญาต', director_ok: 'ผู้อำนวยการอนุญาต (บันทึกจากเอกสาร)',
+    director_no: 'ผู้อำนวยการไม่อนุญาต (บันทึกจากเอกสาร)', revise: 'ส่งกลับแก้ไข', cancel: 'ยกเลิก', return: 'คืนรถ', return_ok: 'ตรวจรับรถคืน · ปิดงาน' };
   const OPEN = ['pending_head', 'pending_officer', 'pending_deputy', 'pending_director', 'approved', 'returned'];
   const HOLD = ['pending_deputy', 'pending_director', 'approved', 'returned', 'done'];
   const badge = (k) => `<span class="badge ${(ST[k] || ['', 'b-neutral'])[1]}">${esc((ST[k] || [k])[0])}</span>`;
@@ -362,7 +362,7 @@
       : esc(MODE[x.mode] + (x.mode_detail ? ' · ' + x.mode_detail : ''))) : '';
     T().setPage(x.doc_no || 'ร่างคำขอใช้รถ', `<div class="page-head acts-only"><div class="actions" style="flex-wrap:wrap">${btns.join('')}</div></div>
       ${x.message && ['needs_revision'].includes(x.status) ? `<div class="notice warn">${icon('message-square', 'i16')}<span><b>สิ่งที่ต้องแก้:</b> ${esc(x.message)}</span></div>` : ''}
-      ${x.status === 'pending_director' && officer() ? `<div class="notice info">${icon('printer', 'i16')}<span>พิมพ์ใบขออนุญาตเสนอผู้อำนวยการลงนามบนกระดาษ แล้วกด "บันทึกผลผู้อำนวยการ" ระบบแจ้งผู้ขอและผู้เกี่ยวข้องทันที</span></div>` : ''}
+      ${x.status === 'pending_director' && officer() ? `<div class="notice info">${icon('printer', 'i16')}<span>พิมพ์ใบขออนุญาตเสนอผู้อำนวยการลงนามบนเอกสาร แล้วกด "บันทึกผลผู้อำนวยการ" ระบบแจ้งผู้ขอและผู้เกี่ยวข้องทันที</span></div>` : ''}
       <div class="card"><div class="card-head"><h3>${icon('car-front')} ${esc(x.destination || 'คำขอใช้รถ')}</h3>${badge(x.status)}</div><div class="card-body">${stepHtml}<div class="rp-kv">
         ${kv('เลขที่', esc(x.doc_no || 'ร่าง (ยังไม่ยื่น)'))}${kv('วันเวลา', esc(when(x)))}
         ${kv('ไปที่', esc([x.destination, x.district && 'เขต/อำเภอ ' + x.district, x.province && 'จังหวัด ' + x.province].filter(Boolean).join(' · ')))}
@@ -373,7 +373,7 @@
         ${kv('บันทึกข้อความ', x.memo_file ? `<button type="button" class="btn secondary sm" data-file="${esc(x.memo_file)}">${icon('file-text', 'i16')}${esc(x.memo_name || 'เปิดไฟล์')}</button>` : '')}
         ${kv('การจัดรถ', modeText)}${kv('หมายเหตุ', esc(x.note || ''))}
         ${kv('รองผู้อำนวยการ', x.deputy_at ? esc(`${x.deputy_ok ? 'เห็นควรอนุญาต' : 'ไม่อนุญาต'} · ${x.deputy_name || ''}${x.deputy_note ? ' · ' + x.deputy_note : ''}`) : '')}
-        ${kv('ผู้อำนวยการ', x.director_at ? esc(`${x.director_ok ? 'อนุญาต' : 'ไม่อนุญาต'} (ลงนามบนกระดาษ · บันทึกโดย ${x.director_by || ''})${x.director_note ? ' · ' + x.director_note : ''}`) : '')}
+        ${kv('ผู้อำนวยการ', x.director_at ? esc(`${x.director_ok ? 'อนุญาต' : 'ไม่อนุญาต'} (ลงนามบนเอกสาร · บันทึกโดย ${x.director_by || ''})${x.director_note ? ' · ' + x.director_note : ''}`) : '')}
         ${kv('คืนรถ', x.returned_at ? esc(`${fmt(x.returned_at)} · ${x.return_by || ''} · ไมล์ ${x.odometer_in ?? '-'} · น้ำมัน ${FUEL[x.fuel_level] || '-'}${x.fuel_liters ? ` · เติม ${x.fuel_liters} ลิตร` : ''}${x.fuel_baht ? ` ${Number(x.fuel_baht).toLocaleString('th-TH')} บาท` : ''} · ${x.key_returned ? 'คืนกุญแจแล้ว' : ''}${x.clean_ok ? ' · ทำความสะอาดแล้ว' : ''}${x.return_note ? ' · ' + x.return_note : ''}`)
           + (x.fuel_receipt ? ` <button type="button" class="btn ghost sm" data-file="${esc(x.fuel_receipt)}">${icon('receipt', 'i16')}ใบเสร็จ</button>` : '') : '')}
         ${kv('ตรวจรับ', x.return_ok_at ? esc(`${fmt(x.return_ok_at)} · ${x.return_ok_name || ''}`) : '')}${kv('ยกเลิก', x.status === 'cancelled' ? esc(x.cancel_note || 'ผู้ขอยกเลิก') : '')}
