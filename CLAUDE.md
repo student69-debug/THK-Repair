@@ -88,7 +88,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210c` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210d` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
@@ -426,8 +426,8 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
   director (recorded by an officer / admin from the paper), revise, cancel, return, return_ok) + veh_admin_vehicle / _roles / _settings; lists veh_heads,
   veh_staff, veh_calendar (no names). A veh admin = veh role admin or a repair admin; with no deputy role set, an admin may sign as deputy.
   Files: private bucket veh-files (memo PDF / image, signatures, fuel receipt), Drive `ขอใช้รถ/<พ.ศ.>/<doc_no>/…` by the 15-minute retry.
-  Notices tag veh-*, url `#/repair/veh/r/<id>`. Seeds (DB only, not in the repo): 2 officers, 4 vehicles (seat counts 12 / 12 / 3 / 4 are Claude's guesses —
-  ask the owner), names on the form. Rolled-back tests 19 / 19 (flow, double booking, roles, anon) + 8 / 8 (return / fuel / close) PASS. Advisors: only the
+  Notices tag veh-*, url `#/repair/veh/r/<id>`. Seeds (DB only, not in the repo): 2 officers, 4 vehicles (seats set by the owner 10 Dec 2026: vans 10 / 10, truck 20, pickup 5 —
+  confirmed), names on the form. Rolled-back tests 19 / 19 (flow, double booking, roles, anon) + 8 / 8 (return / fuel / close) PASS. Advisors: only the
   accepted "authenticated may run a definer function" kind for veh_*.
 - **Site** `js/veh.js` (`window.Veh`, loaded before repair.js; uses `TK.signPad / signField / trimSignImg`, now exported): `#/veh` คิวการใช้รถ (pastel cards,
   day timeline per vehicle, upcoming, vehicle readiness cards with fuel), `#/veh/new` + `edit/<id>` (school-form fields, real-number note, memo file required,
@@ -440,5 +440,9 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
   (skips veh/new, veh/edit, veh/admin), placeholder page removed.
 - Checked headless (fake database, made-up data) at 375 / 768 / 1280: 10 pages + officer / return / director / cancel dialogs + the print, no JS error,
   nothing wider than the screen, names escaped. **Not tried: real accounts, a real upload / print, push to a real phone.**
-- Still for the owner: confirm seat counts; give the deputy / director accounts the roles on ตั้งค่ารถ (until then an admin signs as deputy);
+- Still for the owner: give the deputy / director accounts the roles on ตั้งค่ารถ (until then an admin signs as deputy);
   set heads (role head + label) — requesters cannot send without one.
+- **Round 12b (?v=20261210d, owner: "โหลดเฉพาะ 60 วันล่าสุด" + seats 10 / 10 / 20 / 5, set in veh_vehicles):** `Veh.loadList` reads only trips that start
+  from 60 days ago on, drafts (no date) and every request still open (pending_*, approved, returned, needs_revision), whatever its date
+  (`or(starts_at.gte…,starts_at.is.null,status.in.(…))`, indexed columns, ≤ 300 rows); an older request opened by link is read alone (`Veh.one(id)`).
+  Lists say "เที่ยวรถ 60 วันล่าสุด และคำขอที่ยังไม่ปิดงาน". The filter was checked against the live API (parses; anon refused). Headless 375 / 768 / 1280 OK.

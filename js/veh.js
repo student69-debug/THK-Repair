@@ -72,10 +72,22 @@
     V.myRoles = V.allRoles.filter((r) => r.user_id === me()).map((r) => r.role);
     V.loaded = true;
   };
+  // only what matters now (owner, 10 Dec 2026: "โหลดเฉพาะ 60 วันล่าสุด"): trips from 60 days ago on, drafts (no date yet) and anything still open,
+  // whatever its date; an older request is read on its own when its page is opened (V.one)
+  const RECENT_DAYS = 60;
   V.loadList = async () => {
-    const { data, error } = await sb().from('veh_requests').select('*').order('starts_at', { ascending: false, nullsFirst: true }).limit(300);
+    const since = new Date(Date.now() - RECENT_DAYS * 864e5).toISOString();
+    const { data, error } = await sb().from('veh_requests').select('*')
+      .or(`starts_at.gte.${since},starts_at.is.null,status.in.(${OPEN.join(',')},needs_revision)`)
+      .order('starts_at', { ascending: false, nullsFirst: true }).limit(300);
     if (error) throw error;
     V.list = data || []; V.at = Date.now();
+  };
+  V.one = async (id) => {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+    const { data } = await sb().from('veh_requests').select('*').eq('id', id).maybeSingle();
+    if (data && !V.list.some((r) => r.id === id)) V.list.push(data);
+    return data || null;
   };
   // the 60 s refresh in repair.js already re-reads the list: a page drawn right after it does not read it again
   const ready = async () => { if (!V.loaded) await V.init(); if (!V.at || Date.now() - V.at > 5000) await V.loadList(); };
@@ -103,7 +115,7 @@
     let title = 'คำขอของฉัน', list = mine;
     if (sub === 'inbox') { title = 'รอฉันดำเนินการ'; list = wait; }
     if (sub === 'all') { title = 'คำขอที่ฉันเห็นทั้งหมด'; list = V.list.filter((x) => x.status !== 'draft' || x.requester_id === me()); }
-    T().setPage('ขอใช้รถโรงเรียน', `<div class="svc-dh"><div><h2>${esc(title)}</h2><p class="muted">ขอใช้รถโรงเรียนไปราชการ</p></div>
+    T().setPage('ขอใช้รถโรงเรียน', `<div class="svc-dh"><div><h2>${esc(title)}</h2><p class="muted">เที่ยวรถ ${RECENT_DAYS} วันล่าสุด และคำขอที่ยังไม่ปิดงาน</p></div>
         <div class="actions"><a class="btn secondary" href="#/veh">${icon('layout-dashboard', 'i16')}คิวการใช้รถ</a><a class="btn primary" href="#/veh/new">${icon('plus')}ขอใช้รถ</a></div></div>
       <div class="tabs">${[['mine', 'คำขอของฉัน'], ['inbox', `รอฉันดำเนินการ${wait.length ? ` (${wait.length})` : ''}`], ['all', 'ทั้งหมดที่ฉันเห็น']].map(([k, l]) => `<button type="button" class="tab ${sub === k ? 'active' : ''}" data-href="#/veh/${k}">${esc(l)}</button>`).join('')}</div>
       <div class="card"><div class="card-body">${table(list, sub === 'inbox' ? 'ไม่มีงานที่รอคุณ' : 'ยังไม่มีคำขอ · กด "ขอใช้รถ" เพื่อเริ่ม')}</div></div>`);
@@ -288,7 +300,7 @@
     if (w) w.location = data.signedUrl; else location.href = data.signedUrl;
   }
   async function detail(id) {
-    const x = V.list.find((r) => r.id === id);
+    const x = V.list.find((r) => r.id === id) || await V.one(id);
     if (!x) return T().setPage('ไม่พบรายการ', `<div class="card"><div class="card-body">${UI.empty('ไม่พบคำขอนี้ หรือคุณไม่มีสิทธิ์ดู', 'search-x')}</div></div>`);
     const mine = x.requester_id === me(), car = veh(x.vehicle_id), host = x.share_of ? V.list.find((r) => r.id === x.share_of) : null;
     const b = (a, label, cls = 'secondary', ic = 'check') => `<button class="btn ${cls}" data-a="${a}">${icon(ic, 'i16')}${label}</button>`;
