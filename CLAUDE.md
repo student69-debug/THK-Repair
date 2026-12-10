@@ -534,3 +534,9 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
     there is no alert on unusual sign-ins (Supabase Auth logs exist, but nothing watches them); a backup restore was never tried (Pro daily backups, 7 days);
     CORS on the Supabase API is `*` (normal for Supabase: protection is RLS + the key, not the origin); GitHub Pages cannot send headers
     such as X-Frame-Options (a meta CSP cannot set frame-ancestors).
+- **CSP checked on the live site (commit c73266d)** by driving headless Edge over its debugging port (CDP, real time). Results: the sign-in page draws,
+  7 icons, Kanit + Sarabun load, getSession answers, Supabase fetch 200, cdn.sheetjs loads; a script from another site and a fetch to another site are
+  both blocked. **Testing lesson:** `--screenshot --timeout` and `--dump-dom --virtual-time-budget` on the live github.io URL stay on "กำลังโหลด…"
+  (getSession never finishes under headless timing). That made me pull the CSP for one deploy (commit ec439c0) for nothing.
+  To check the live page, use CDP `Runtime.evaluate` after ~12 s of real time (a PowerShell ClientWebSocket snippet is in the 10 Dec transcript),
+  or load a local copy with `<base href="https://student69-debug.github.io/THK-Repair/">` from file://.
