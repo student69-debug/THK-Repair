@@ -240,3 +240,58 @@ a:hover{color:var(--navy-600)}
 .svc-file .muted{font-size:12.5px}
 .svc-kind .svc-file{display:none}.svc-kind.on .svc-file{display:flex}
 @media (max-width:640px){.hm-row{flex-wrap:wrap;row-gap:2px}.hm-row .hm-mod{min-width:0}.hm-row>.grow{flex-basis:100%;order:3}}
+
+/* ======================================================================================================
+   Round 12 (owner, 10 Dec 2026): "ปรับโทนสีของแอพทั้งหมด เป็นสี Aqua Splash 14-4812 TCX" — the filled surfaces
+   (active menu, primary buttons, tabs, chips, first number card, carousel, bottom bar) are Aqua Splash #85CED1
+   with dark teal text (white on aqua is unreadable); headings keep the dark teal for contrast.
+   "สีของ card ให้สีจางลง เพราะมองตัวหนังสือไม่ชัด" — the gradient number cards are pastel with dark text.
+   "เพิ่มขนาดฟอนต์ที่ sidebar" — menu 17 px, group titles 14 px, sidebar 268 px.
+   ====================================================================================================== */
+:root{
+  --grad-navy:linear-gradient(135deg,#A9DFE1 0%,#85CED1 55%,#6DC0C4 100%);
+  --grad-blue:linear-gradient(135deg,#97D8DA 0%,#74C5C9 100%);
+  --page-bg:#EAF6F6;--aqua-ink:#0B3A42;
+  --sidebar-w:268px;
+}
+.topbar{background:rgba(234,246,246,.86)}
+.nav a.active,.btn.primary,.tabs button.on,.tabs button.active,.tabs .tab.active,.chip.on,.chip:has(input:checked),
+.topbar .home-btn.on,.bnav .on,.veh-step>span{color:var(--aqua-ink);box-shadow:0 6px 14px rgba(77,170,176,.28)}
+.nav a.active svg{color:var(--aqua-ink)}
+.btn.primary:hover{color:var(--aqua-ink)}
+.cards-row .stat:first-child{color:var(--aqua-ink);box-shadow:0 10px 24px rgba(77,170,176,.30)}
+.cards-row .stat:first-child .stat-label{color:rgba(11,58,66,.78)}
+.cards-row .stat:first-child .stat-val{color:var(--aqua-ink)}
+.cards-row .stat:first-child .stat-ic{background:rgba(255,255,255,.5);color:var(--aqua-ink)}
+/* sidebar text */
+.nav a{font-size:17px;padding:11px 14px}
+.nav a svg{width:20px;height:20px}
+.nav-gh{font-size:14px}
+.brand-text b{font-size:17px}.brand-text span{font-size:13px}
+.sidebar-about,.sidebar-foot{font-size:13px}
+/* carousel in Aqua Splash */
+.cr-slide{color:var(--aqua-ink)}
+.cr-slide::before,.cr-slide::after{background:rgba(255,255,255,.28)}
+.cr-slide.s2{background:linear-gradient(135deg,#C4EAEB 0%,#85CED1 100%)}
+.cr-slide.s3{background:linear-gradient(135deg,#85CED1 0%,#62B9BE 100%)}
+.cr-slide.s4{background:linear-gradient(135deg,#D3F0F0 0%,#8DD1D4 100%)}
+.cr-main h2{color:var(--aqua-ink)}
+.cr-kicker{background:rgba(255,255,255,.5)}
+.cr-num{background:rgba(255,255,255,.5);border-color:rgba(255,255,255,.7)}
+.cr-acts .btn{background:var(--navy-800);color:#fff}
+.cr-acts .btn:hover{background:var(--navy-700);color:#fff}
+.cr-acts .btn.out{color:var(--aqua-ink);border-color:rgba(11,58,66,.4)}
+.cr-acts .btn.out:hover{background:rgba(255,255,255,.4)}
+.cr-dot{background:rgba(11,58,66,.25)}.cr-dot.on{background:var(--navy-800)}
+/* pastel number cards (ภาพรวมงานซ่อม, ภาพรวมห้องประชุม) */
+.svc-st{color:var(--sc,#0B3A42);box-shadow:0 4px 14px rgba(11,58,66,.07);border:1px solid rgba(255,255,255,.6)}
+.svc-st::after{background:rgba(255,255,255,.45)}
+.svc-st-ic{background:rgba(255,255,255,.7);color:var(--sc)}
+.svc-st small{opacity:.8}
+.svc-st.blue{--sc:#1E3A8A;background:linear-gradient(135deg,#E4EEFF,#CCDDFE)}
+.svc-st.green{--sc:#14532D;background:linear-gradient(135deg,#E1F7E9,#C3EDD2)}
+.svc-st.purple{--sc:#4C1D95;background:linear-gradient(135deg,#F0EBFF,#DCD2FD)}
+.svc-st.orange{--sc:#7C2D12;background:linear-gradient(135deg,#FFF0E1,#FDD8B1)}
+.svc-st.teal{--sc:#0B3A42;background:linear-gradient(135deg,#E2F5F5,#B5E3E5)}
+.svc-st.red{--sc:#7F1D1D;background:linear-gradient(135deg,#FFE9E9,#FCCACA)}
+a.svc-st:hover{color:var(--sc);box-shadow:0 10px 22px rgba(11,58,66,.12)}

@@ -88,7 +88,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210b` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210c` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
@@ -406,5 +406,39 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
 - **URL:** not renamed yet — renaming the GitHub repo is the owner's step (see the reply of 10 Dec 2026). The code no longer hard-codes the repo name
   (push.js "เปิดลิงก์หลัก" uses the page's own address). After a rename: Student Life's `#/repair` forward, Supabase Redirect URLs, installed apps and
   notification sign-ups (service-worker scope) must be redone.
-- **Vehicle booking:** design v2 in `docs/specs/2026-12-10-vehicle-booking-design.md` — waiting for approval, nothing built.
+- **Vehicle booking:** design v2 → built in round 12 (below).
 - Checked headless (fake database) at 375 / 768 / 1280: 10 pages, no JS error, nothing wider than the screen. Found + fixed on the way: push.js used `esc` (not defined there).
+
+## Round 12 (10 Dec 2026, ?v=20261210c): ขอใช้รถโรงเรียน built, bigger sidebar text, aqua pastel cards
+
+- Owner: sidebar font bigger · signatures: requester, head, deputy on screen, **director on paper in every case**, web notices to everyone involved by role ·
+  no "งานกิจการนักเรียน" in the repair form's department list · whole app in Aqua Splash 14-4812 TCX · paler stat cards (text was hard to read) ·
+  capacities TK Dome 5000, หอประชุมอินทนิลฮอล 500 · answers to the 5 vehicle questions (see the design doc v3) = go-ahead to build.
+- **Look (css/theme.css, Round 12 block):** aqua gradients for filled surfaces with dark teal text (`--aqua-ink:#0B3A42`) — active menu link, primary buttons,
+  active tab, chosen chips, home button, phone bottom bar, carousel; sidebar links 17 px (groups 14 px, brand 17 / 13); `.svc-st` number cards are pastel
+  (blue / green / purple / orange / teal / red) with dark text, on ภาพรวมงานซ่อม, ภาพรวมห้องประชุม and คิวการใช้รถ.
+- DEPTS (repair.js) no longer has งานกิจการนักเรียน — the repair form AND the room-booking form use it (svc.js keeps an old saved value).
+- Room capacities: `db/migrations/20261210110000_svc_room_capacity.sql` (data only, applied): Dome 5000, Hall 500, เพชร 80, แก้ว 50, sorted by size.
+- **ขอใช้รถ database** `db/migrations/20261210120000_veh_app.sql` (applied as migration veh_app): tables veh_settings (rules min / max days ahead, names printed on
+  the form), veh_vehicles (plate, kind, seats, regular driver or none, fuel level, odometer, last hand-back), veh_roles (head + label / officer / deputy /
+  director / admin), veh_requests, veh_holds (EXCLUDE per vehicle and per driver_user = no double booking, the first to be assigned wins), private.veh_counters
+  (VEH-<พ.ศ.>-nnnn). RLS + select only + zz_readonly_guard. Writes only through veh_save / veh_action (submit, head_ok / head_no, officer, deputy_ok / deputy_no,
+  director (recorded by an officer / admin from the paper), revise, cancel, return, return_ok) + veh_admin_vehicle / _roles / _settings; lists veh_heads,
+  veh_staff, veh_calendar (no names). A veh admin = veh role admin or a repair admin; with no deputy role set, an admin may sign as deputy.
+  Files: private bucket veh-files (memo PDF / image, signatures, fuel receipt), Drive `ขอใช้รถ/<พ.ศ.>/<doc_no>/…` by the 15-minute retry.
+  Notices tag veh-*, url `#/repair/veh/r/<id>`. Seeds (DB only, not in the repo): 2 officers, 4 vehicles (seat counts 12 / 12 / 3 / 4 are Claude's guesses —
+  ask the owner), names on the form. Rolled-back tests 19 / 19 (flow, double booking, roles, anon) + 8 / 8 (return / fuel / close) PASS. Advisors: only the
+  accepted "authenticated may run a definer function" kind for veh_*.
+- **Site** `js/veh.js` (`window.Veh`, loaded before repair.js; uses `TK.signPad / signField / trimSignImg`, now exported): `#/veh` คิวการใช้รถ (pastel cards,
+  day timeline per vehicle, upcoming, vehicle readiness cards with fuel), `#/veh/new` + `edit/<id>` (school-form fields, real-number note, memo file required,
+  3–30-day window, 30-minute times, return date for overnight trips, head select, on-screen signature, live hints for date / seats), `#/veh/r/<id>`
+  (steps, details, signatures, history; buttons by role: head sign / send back, officer vehicle + driver / shared trip by seats left / private / hire /
+  bus / other + signature, warns about earlier unassigned requests; deputy ok / no + signature; officer records the director; hand-back dialog;
+  check-in; print), `#/veh/mine|inbox|all`, `#/veh/admin` (vehicles, roles with head label, rules + names). Print = the school form
+  "แบบขออนุญาตใช้รถยนต์โรงเรียนไปราชการ", TH Sarabun New 16 pt, dotted lines, director box left for a pen, PDF name `<doc_no> <requester> dd_mm_yyyy`.
+  repair.js: menu group, home tile + slide, waiting list, bell lines, notices filter `veh%`, boot init, 60 s refresh reloads the vehicle list
+  (skips veh/new, veh/edit, veh/admin), placeholder page removed.
+- Checked headless (fake database, made-up data) at 375 / 768 / 1280: 10 pages + officer / return / director / cancel dialogs + the print, no JS error,
+  nothing wider than the screen, names escaped. **Not tried: real accounts, a real upload / print, push to a real phone.**
+- Still for the owner: confirm seat counts; give the deputy / director accounts the roles on ตั้งค่ารถ (until then an admin signs as deputy);
+  set heads (role head + label) — requesters cannot send without one.

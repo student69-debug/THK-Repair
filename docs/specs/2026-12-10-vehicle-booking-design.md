@@ -1,4 +1,4 @@
-# ขอใช้รถโรงเรียนไปราชการ — design v2 (10 Dec 2026), waiting for the owner's approval
+# ขอใช้รถโรงเรียนไปราชการ — design v3 (10 Dec 2026): APPROVED by the owner's answers and BUILT (see "v3 — what was built" at the end)
 
 Source: the owner's message of 10 Dec 2026 + the school form "แบบขออนุญาตใช้รถยนต์โรงเรียนไปราชการ" + the vehicle list (4 vehicles).
 Nothing is built and the database is untouched until the owner approves. The vehicle list (plates, drivers, phones) is entered
@@ -68,3 +68,16 @@ After the trip the driver / officer records "คืนกุญแจแล้�
 3. Shared trip: may the officer attach requests without asking the first requester, or must the first requester agree?
 4. Drivers: only the 3 regular drivers + "เลือกตามฐานข้อมูล" for กง5976 — is there a list of other people who may drive?
 5. How far ahead may people book (e.g. up to 60 days) and how late (e.g. not later than the day before)?
+
+## v3 — the owner's answers (10 Dec 2026) and what was built
+
+- Heads = their own list (veh_roles role `head`, with a label), set by the admin; every Student Life staff account may request.
+- งานยานพาหนะ = two officers (role `officer`). The deputy has no stand-in: notified, signs electronically. **The director signs on paper in every case**;
+  the officer records the result (อนุญาต / ไม่อนุญาต) and everyone involved is notified.
+- Shared trips: the officer merges directly, by real seats left (the form tells requesters to enter the real number of travellers).
+- Drivers: the 3 regular drivers of the van / van / truck; the pickup has no driver — the officer picks a staff member (veh_staff), and the pickup
+  needs a hand-back: mileage, fuel level, litres / baht, receipt photo, key returned, clean → the officer checks it in (return_ok). The vehicle card
+  shows fuel level, mileage and the last hand-back so it is ready for the next trip.
+- Booking window 3–30 days before the trip (admin can change it).
+- Built: migration `20261210120000_veh_app.sql` (applied; rolled-back tests 19 / 19 + return flow 8 / 8 PASS), `js/veh.js` (dashboard, form, request page
+  with the step dialogs, return dialog, settings, A4 print of the school form in TH Sarabun New 16 pt), wired into repair.js (menu, home, bell, notices).

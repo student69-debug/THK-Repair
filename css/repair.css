@@ -240,3 +240,37 @@ a.hm-tile:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(11,58,66,.
 @media (max-width:900px){.hm-two{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:640px){.hm-hero{padding:16px}.hm-hero h2{font-size:21px}.hm-acts{width:100%}.hm-acts .btn{flex:1;height:44px;justify-content:center}
   .hm-row{flex-wrap:wrap}.hm-mod{min-width:0}.hm-time{min-width:0}}
+
+/* ---- ขอใช้รถโรงเรียน (js/veh.js, 10 Dec 2026) ---- */
+.veh-cars{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.veh-car{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border:1px solid var(--border,#e2e8f0);border-radius:16px;background:#fff;min-width:0}
+.veh-car.busy{background:#FFF8EC}
+.veh-car .grow{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+.veh-car small{color:var(--muted,#64748b);overflow-wrap:anywhere}
+.veh-car .badge{align-self:flex-start}
+.veh-car-ic{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#E2F5F5;color:#0B3A42}
+.veh-flow{display:flex;gap:4px;margin:0 0 14px;overflow-x:auto;padding-bottom:2px}
+.veh-fs{flex:1 0 76px;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;position:relative}
+.veh-fs>span{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#EEF2F4;color:#64748b;font-weight:600;font-size:14px}
+.veh-fs.on>span{background:#85CED1;color:#0B3A42}
+.veh-fs small{font-size:12px;color:var(--muted,#64748b);line-height:1.25}
+.veh-sgs{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}
+.veh-sg{border:1px dashed var(--border,#cbd5e1);border-radius:12px;padding:8px 12px;min-width:150px;text-align:center}
+.veh-sg img{display:block;margin:4px auto;max-width:180px;height:44px;object-fit:contain}
+.veh-modes,.veh-pick{display:flex;flex-wrap:wrap;gap:8px}
+.veh-opt{flex:1 1 220px;display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--border,#e2e8f0);border-radius:14px;cursor:pointer;min-width:0;min-height:44px}
+.veh-opt:has(input:checked){border-color:#1F7A87;background:#EEF8F8;box-shadow:0 0 0 2px rgba(133,206,209,.5)}
+.veh-opt.off{opacity:.6;cursor:not-allowed}
+.veh-opt span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.veh-opt small{color:var(--muted,#64748b);overflow-wrap:anywhere}
+.veh-opt small.bad{color:#B91C1C}.veh-opt small.good{color:#15803D}
+.veh-opt input{margin-top:4px;flex:none}
+@media (max-width:640px){.veh-cars{grid-template-columns:1fr}.veh-opt{flex-basis:100%}}
+/* the school's form "แบบขออนุญาตใช้รถยนต์โรงเรียนไปราชการ": dotted lines like the paper */
+.rq2.vq .dot{border-bottom:1px dotted #000}
+.rq2.vq .vq-t{text-align:center;text-decoration:none;margin-top:20px}
+.rq2.vq .box.rnd{border-radius:50%}
+.rq2.vq .vq-in{padding-left:28px}.rq2.vq .vq-in2{padding-left:0}
+.rq2.vq .vq-sg2{margin:10px 0 4px}
+.rq2.vq .vq-op{align-items:start;margin-top:10px}
+.rq2.vq .vq-n2{padding-left:72px;display:inline-block}

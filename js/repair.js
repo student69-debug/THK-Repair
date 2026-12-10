@@ -61,7 +61,7 @@
     notices: [],
     async loadNotices() {
       const since = new Date(Date.now() - 30 * 864e5).toISOString();
-      const { data, error } = await sb.from('notices').select('id,title,body,url,tag,at').or('tag.like.repair%,tag.eq.inv-low,tag.like.svc%')
+      const { data, error } = await sb.from('notices').select('id,title,body,url,tag,at').or('tag.like.repair%,tag.eq.inv-low,tag.like.svc%,tag.like.veh%')
         .gte('at', since).order('at', { ascending: false }).limit(15);
       if (error) throw error;
       this.notices = data || [];
@@ -100,7 +100,7 @@
   const DEPTS = ['กลุ่มสาระการเรียนรู้วิทยาศาสตร์และเทคโนโลยี', 'กลุ่มสาระการเรียนรู้เทคโนโลยีคอมพิวเตอร์', 'กลุ่มสาระการเรียนรู้สังคมศึกษาฯ', 'กลุ่มสาระการเรียนรู้การงานอาชีพ',
     'กลุ่มสาระการเรียนรู้คณิตศาสตร์', 'กลุ่มสาระการเรียนรู้ภาษาไทย', 'กลุ่มสาระการเรียนรู้สุขศึกษาฯ', 'กลุ่มสาระการเรียนรู้ศิลปะ', 'กลุ่มสาระการเรียนรู้ภาษาต่างประเทศ',
     'กลุ่มสาระการเรียนรู้ภาษาต่างประเทศที่สอง', 'ฝ่ายบริหารงานวิชาการ', 'ฝ่ายบริหารงานบุคคล', 'ฝ่ายบริหารกิจการนักเรียน', 'ฝ่ายบริหารงานงบประมาณ', 'ฝ่ายบริหารงานทั่วไป',
-    'สำนักงานอำนวยการ', 'กลุ่มงานสนับสนุน', 'งานห้องสมุด', 'งานกิจการนักเรียน', 'งานพยาบาล', 'งานประชาสัมพันธ์'];
+    'สำนักงานอำนวยการ', 'กลุ่มงานสนับสนุน', 'งานห้องสมุด', 'งานพยาบาล', 'งานประชาสัมพันธ์'];
   const BUILDINGS = ['อาคาร 1', 'อาคาร 2', 'อาคาร 3', 'อาคาร 5', 'อาคาร 6', 'อาคาร 7', 'อาคาร 8', 'อาคาร 9', 'อาคารชั่วคราว', 'โรงฝึกงาน', 'นอกอาคารเรียน'];
   // printed on the form: the work head per type of job, and the deputy who approves (as on the school's paper form)
   // the work head of each type of job (owner, 8 Dec 2026): chosen automatically by the type, printed under "รายงานผล…"
@@ -153,7 +153,9 @@
       + grp('svc', 'calendar-check', 'จองห้องประชุม', a('svc', 'layout-dashboard', 'ภาพรวมห้องประชุม') + a('svc/new', 'calendar-plus', 'จองห้องประชุม') + a('svc/mine', 'list-checks', 'คำขอของฉัน')
         + (window.Svc && Svc.loaded && Svc.waiting().length ? a('svc/inbox', 'inbox', `รอฉันดำเนินการ (${Svc.waiting().length})`) : a('svc/inbox', 'inbox', 'รอฉันดำเนินการ'))
         + a('svc/cal', 'calendar-days', 'ปฏิทินรายสัปดาห์') + (Store.isAdmin() ? a('svc/admin', 'settings-2', 'ตั้งค่าห้องประชุม') : ''))
-      + grp('veh', 'car', 'ขอใช้รถโรงเรียน', a('veh', 'car-front', 'ขอใช้รถ (เร็ว ๆ นี้)'))
+      + grp('veh', 'car', 'ขอใช้รถโรงเรียน', a('veh', 'layout-dashboard', 'คิวการใช้รถ') + a('veh/new', 'car-front', 'ขอใช้รถ') + a('veh/mine', 'list-checks', 'คำขอของฉัน')
+        + a('veh/inbox', 'inbox', window.Veh && Veh.loaded && Veh.waiting().length ? `รอฉันดำเนินการ (${Veh.waiting().length})` : 'รอฉันดำเนินการ')
+        + (window.Veh && Veh.loaded && (Store.isAdmin() || Veh.myRoles.includes('admin')) ? a('veh/admin', 'settings-2', 'ตั้งค่ารถ') : ''))
       + grp('store', 'package', 'คลังพัสดุ', Store.staff() ? a('inv', 'boxes', 'รายการพัสดุ') : '')
       + grp('sys', 'settings', 'ระบบ', Store.isAdmin() ? a('roles', 'users', 'ผู้ใช้และสิทธิ์') : '');
     // phones: floating pill bar like the reference; the full menu stays behind "เมนู"
@@ -273,9 +275,12 @@
     // everything waiting on me, all services together
     const low = Store.keeper() ? Store.items.filter(isLow) : [];
     const svcWait = svcOn ? Svc.waiting() : [];
+    const vehOn = !!(window.Veh && Veh.loaded), vehWait = vehOn ? Veh.waiting() : [];
+    const vehSoon = vehOn ? Veh.list.filter((x) => ['approved', 'pending_director', 'pending_deputy'].includes(x.status) && x.ends_at && new Date(x.ends_at) > now) : [];
     const waits = [
       ...L.filter(waitsOnMe).map((x) => ({ href: '#/r/' + x.id, ic: 'wrench', mod: 'แจ้งซ่อม', text: `${x.doc_no || 'ร่าง'} · ${x.item || ''}`, st: ST[x.status][0] })),
       ...svcWait.map((x) => ({ href: '#/svc/r/' + x.id, ic: 'calendar-check', mod: 'ห้องประชุม', text: `${x.doc_no || ''} · ${x.title}`, st: x.status === 'ready_for_approval' ? 'รออนุมัติ' : 'รอความเห็นฝ่าย' })),
+      ...vehWait.map((x) => ({ href: '#/veh/r/' + x.id, ic: 'car-front', mod: 'ขอใช้รถ', text: `${x.doc_no || ''} · ${x.destination || ''}`, st: Veh.waitText(x) })),
       ...(low.length ? [{ href: '#/inv?low=1', ic: 'package', mod: 'คลังพัสดุ', text: `พัสดุใกล้หมด / หมด ${low.length} รายการ`, st: 'ควรสั่งซื้อ' }] : []),
     ];
     // service tiles
@@ -291,7 +296,7 @@
       tile('t-repair', 'wrench', 'แจ้งซ่อมอาคารสถานที่', 'งานอาคารสถานที่และสาธารณูปโภค', [[openQ, 'งานกำลังซ่อม (ทั้งโรงเรียน)'], [mine.filter((x) => OPEN.includes(x.status)).length, 'คำร้องของฉันที่ยังไม่เสร็จ']], '#/board'),
       tile('t-room', 'calendar-check', 'จองห้องประชุม', 'ห้องประชุม 4 ห้อง และบริการเสริม', svcOn ? [[cal ? cal.length : null, 'การจองวันนี้'], [cal ? rooms.filter((r) => !busy.has(r.id)).length : null, `ห้องว่างตอนนี้ (จาก ${rooms.length})`]] : [], '#/svc'),
       Store.staff() ? tile('t-store', 'package', 'คลังพัสดุ', 'วัสดุ / อะไหล่ สำหรับงานซ่อม', [[Store.items.length, 'รายการ'], [low.length || (Store.keeper() ? 0 : null), 'ใกล้หมด / หมด']], '#/inv') : '',
-      tile('t-car', 'car-front', 'ขอใช้รถโรงเรียน', 'ไปราชการ · จองคิวรถ · ใบขออนุญาต', [], '#/veh', false, 'เร็ว ๆ นี้'),
+      tile('t-car', 'car-front', 'ขอใช้รถโรงเรียน', 'ไปราชการ · จองคิวรถ · ใบขออนุญาต', vehOn ? [[vehSoon.length, 'เที่ยวรถที่จะถึง (ที่ฉันเห็น)'], [Veh.list.filter((x) => x.requester_id === me() && !['done', 'rejected', 'cancelled', 'draft'].includes(x.status)).length, 'คำขอของฉันที่ยังไม่เสร็จ']] : [], '#/veh'),
     ].join('');
     const roomsToday = !svcOn ? '<p class="muted">ยังไม่เปิดใช้</p>' : !cal ? '<p class="muted">กำลังโหลด…</p>'
       : cal.length ? cal.map((e) => `<div class="hm-row"><span class="hm-time">${esc(t0(e.starts_at))}–${esc(t0(e.ends_at))}</span><span class="grow"><b>${esc(e.title)}</b><small>${esc(e.room_name || 'สถานที่อื่น')}</small></span>${new Date(e.span_from) <= now && new Date(e.span_to) > now ? '<span class="badge b-info">กำลังใช้</span>' : ''}</div>`).join('')
@@ -311,8 +316,9 @@
       ...(svcOn ? [['s3', `<div class="cr-main"><span class="cr-kicker">${icon('calendar-check', 'i16')}จองห้องประชุม</span><h2>${nextEv ? `ถัดไป ${esc(t0(nextEv.starts_at))} น. · ${esc(nextEv.title)}` : 'วันนี้ไม่มีการจองห้องที่เหลือ'}</h2><p>${nextEv ? esc(nextEv.room_name || 'สถานที่อื่น') : 'จองห้องได้ตั้งแต่วันนี้'}</p></div>
         <div class="cr-nums">${num(cal ? cal.length : null, 'การจองวันนี้')}${num(cal ? rooms.filter((r) => !busy.has(r.id)).length : null, `ห้องว่างตอนนี้ / ${rooms.length}`)}</div>
         <div class="cr-acts"><a class="btn" href="#/svc">${icon('calendar-days')}ตารางห้อง</a><a class="btn out" href="#/svc/new">${icon('calendar-plus')}จองห้อง</a></div>`]] : []),
-      ['s4', `<div class="cr-main"><span class="cr-kicker">${icon('rocket', 'i16')}เร็ว ๆ นี้</span><h2>ขอใช้รถโรงเรียนไปราชการ</h2><p>จองคิวรถ แนบหนังสือที่ผู้อำนวยการอนุมัติ ออกใบขออนุญาตเป็น PDF</p></div>
-        <div class="cr-acts"><a class="btn" href="#/veh">${icon('car-front')}ดูรายละเอียด</a></div>`],
+      ['s4', `<div class="cr-main"><span class="cr-kicker">${icon('car-front', 'i16')}ขอใช้รถโรงเรียน</span><h2>ขอใช้รถไปราชการ</h2><p>จองล่วงหน้า 3–30 วัน แนบบันทึกข้อความที่ผู้อำนวยการอนุมัติ ลงนามบนจอ พิมพ์ใบขออนุญาตเป็น PDF</p></div>
+        <div class="cr-nums">${num(vehOn ? vehWait.length : null, 'รอคุณดำเนินการ')}${num(vehOn ? vehSoon.length : null, 'เที่ยวรถที่จะถึง')}</div>
+        <div class="cr-acts"><a class="btn" href="#/veh/new">${icon('car-front')}ขอใช้รถ</a><a class="btn out" href="#/veh">${icon('calendar-days')}คิวการใช้รถ</a></div>`],
     ];
     setPage('TK-ONE SERVICE', `${carousel('hm-cr', slides)}
       ${window.Push ? Push.slot() : ''}
@@ -346,18 +352,6 @@
       ${dashHtml()}
       <div class="card"><div class="card-head"><h3>${icon('bell-ring')} รอคุณดำเนินการ</h3></div><div class="card-body">${table(wait, 'ไม่มีงานที่รอคุณ')}</div></div>
       <div class="card"><div class="card-head"><h3>${icon('history')} คำร้องล่าสุดของฉัน</h3></div><div class="card-body">${table(mine.slice(0, 20), 'ยังไม่มีคำร้อง · กด "แจ้งซ่อม" เพื่อเริ่ม')}</div></div>`);
-  }
-  /* ---- ขอใช้รถ: placeholder until the owner approves the design (10 Dec 2026) ---- */
-  function vehPage() {
-    const step = (n, t, d) => `<div class="veh-step"><span>${n}</span><div><b>${esc(t)}</b><small>${esc(d)}</small></div></div>`;
-    setPage('ขอใช้รถโรงเรียน', `<div class="svc-dh"><div><h2>ขอใช้รถโรงเรียนไปราชการ</h2><p class="muted">กำลังพัฒนา · รอผู้ดูแลอนุมัติแบบระบบ</p></div></div>
-      <div class="card"><div class="card-body">
-        <div class="notice info">ระบบนี้ยังไม่เปิดใช้ ระหว่างนี้ยื่นขอใช้รถด้วยแบบฟอร์มกระดาษตามเดิม</div>
-        <div class="veh-steps">${step(1, 'กรอกคำขอและแนบหนังสือที่ผู้อำนวยการอนุมัติ', 'วันเวลา สถานที่ จำนวนผู้เดินทาง ระบบตรวจไม่ให้จองรถซ้ำ (ขอก่อนได้ก่อน)')}
-          ${step(2, 'ลงนามอิเล็กทรอนิกส์ตามลำดับ', 'ผู้ขอ → หัวหน้ากลุ่ม/งาน → งานยานพาหนะ (เลือกรถและพนักงานขับ) → รองผู้อำนวยการ')}
-          ${step(3, 'รถไม่ว่าง / ต้องใช้รถใหญ่กว่า', 'งานยานพาหนะบันทึกการจัดซื้อ-จ้างรถลงในเอกสาร ผู้อำนวยการลงนามบนกระดาษ')}
-          ${step(4, 'ใบขออนุญาตใช้รถ PDF', 'ตามแบบฟอร์มของโรงเรียน ฟอนต์ TH Sarabun New 16 พร้อมหน้าคิวการใช้รถ')}</div>
-      </div></div>`);
   }
   function listPage(kind, q) {
     const L = Store.list;
@@ -1039,13 +1033,15 @@
     const seen = seenAt(), unread = Store.notices.filter((x) => x.at > seen);
     // จองห้องประชุม: requests waiting on my unit's opinion or my approval (loaded with the module)
     const svcWait = window.Svc && Svc.loaded ? Svc.waiting() : [];
-    const n = items.length + (low.length ? 1 : 0) + unread.length + svcWait.length;
+    const vehWait = window.Veh && Veh.loaded ? Veh.waiting() : [];
+    const n = items.length + (low.length ? 1 : 0) + unread.length + svcWait.length + vehWait.length;
     btn.querySelector('.bell-n').textContent = n ? String(n) : '';
     if (window.Push) Push.badge(n);
     box.innerHTML = `<div class="bell-head">รอคุณดำเนินการ</div>${low.length ? `<a class="bell-item" href="#/inv?low=1">${icon('triangle-alert', 'i16')}<span>พัสดุใกล้หมด / หมด ${low.length} รายการ · ควรสั่งซื้อ</span></a>` : ''}
       ${items.slice(0, 30).map((x) => `<a class="bell-item" href="#/r/${esc(x.id)}">${icon('wrench', 'i16')}<span>${esc(x.doc_no || 'ร่าง')} · ${esc(ST[x.status][0])} · ${esc(x.item)}</span></a>`).join('')}
       ${svcWait.slice(0, 20).map((x) => `<a class="bell-item" href="#/svc/r/${esc(x.id)}">${icon('calendar-check', 'i16')}<span>${esc(x.doc_no || '')} · ${esc(x.status === 'ready_for_approval' ? 'รออนุมัติ' : 'รอความเห็นฝ่าย')} · ${esc(x.title)}</span></a>`).join('')}
-      ${items.length || low.length || svcWait.length ? '' : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}
+      ${vehWait.slice(0, 20).map((x) => `<a class="bell-item" href="#/veh/r/${esc(x.id)}">${icon('car-front', 'i16')}<span>${esc(x.doc_no || '')} · ${esc(Veh.waitText(x))} · ${esc(x.destination || '')}</span></a>`).join('')}
+      ${items.length || low.length || svcWait.length || vehWait.length ? '' : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}
       ${Store.notices.length ? `<div class="bell-head">ที่ได้รับล่าสุด (30 วัน)</div>${Store.notices.map((x) => `<a class="bell-item${x.at > seen ? ' unread' : ''}" href="${esc(noticeHref(x.url))}">${icon('bell-ring', 'i16')}<span><b>${esc(x.title)}</b>${x.body ? ` · ${esc(x.body)}` : ''}<br><span class="muted small">${fmtDate(x.at)}</span></span></a>`).join('')}` : ''}`;
   }
   // new notices since the last check pop up as a toast (the device's own push does the same when the page is closed)
@@ -1072,7 +1068,8 @@
     if (path === 'roles') return rolesPage();
     if (path === 'inv') return invPage(q);
     if (path === 'board') return board();
-    if (path === 'veh') return vehPage();
+    // ขอใช้รถโรงเรียน (js/veh.js)
+    if ((path === 'veh' || path.startsWith('veh/')) && window.Veh) return Veh.route(path.slice(4), q);
     // จองห้องประชุม (js/svc.js)
     if ((path === 'svc' || path.startsWith('svc/')) && window.Svc) return Svc.route(path.slice(4), q);
     return home();
@@ -1201,7 +1198,8 @@
       Store.roles = new Set((rr || []).map((r) => r.role));
       // the store list only for people with a repair role; a failure (e.g. before the inventory migration) leaves it empty
       await Promise.all([Store.load(), Store.staff() ? Store.loadItems().catch(() => { Store.items = []; }) : null,
-        window.Svc ? Svc.init().then(() => Svc.loadList()).catch(() => { /* the module may be unavailable: the rest works */ }) : null]);
+        window.Svc ? Svc.init().then(() => Svc.loadList()).catch(() => { /* the module may be unavailable: the rest works */ }) : null,
+        window.Veh ? Veh.init().then(() => Veh.loadList()).catch(() => { /* same for vehicles */ }) : null]);
       $('#gate').hidden = true; document.querySelector('.shell').hidden = false;
       if (ls.get('tk-nav-mini') === '1') document.querySelector('.shell').classList.add('nav-mini');
       $('#user-name').textContent = Store.profile.name;
@@ -1244,15 +1242,17 @@
   });
   // new work from other people: reload the list every 60 s while the tab is shown, redraw when nothing is being typed
   setInterval(async () => {
-    if (document.hidden || !Store.profile || $('#dialog-root').innerHTML || location.hash.match(/^#\/(new|edit)/)) return;
-    const sig = () => JSON.stringify([Store.list.map((x) => [x.id, x.status, x.updated_at]), Store.items.map((i) => [i.id, i.qty, i.updated_at])]);
+    if (document.hidden || !Store.profile || $('#dialog-root').innerHTML || location.hash.match(/^#\/(new|edit|veh\/new|veh\/edit|veh\/admin)/)) return;
+    const sig = () => JSON.stringify([Store.list.map((x) => [x.id, x.status, x.updated_at]), Store.items.map((i) => [i.id, i.qty, i.updated_at]),
+      window.Veh && Veh.loaded ? Veh.list.map((x) => [x.id, x.status, x.updated_at]) : 0]);
     const before = sig();
     // the store list only while its page or a job is open (other people's withdrawals); the bell uses what was loaded last
     const inv = Store.staff() && /^#\/(inv|r\/)/.test(location.hash);
     // the dashboard only while the home page is shown
     const onHome = isHome() || /^#\/board/.test(location.hash);
     const dashKey = () => JSON.stringify(Store.dash ? { ...Store.dash, at: 0 } : null), dashBefore = dashKey();
-    try { await Promise.all([Store.load(), inv ? Store.loadItems() : null, checkNotices(), onHome ? Store.loadDash() : null]); } catch (e) { return; }
+    try { await Promise.all([Store.load(), inv ? Store.loadItems() : null, checkNotices(), onHome ? Store.loadDash() : null,
+      window.Veh && Veh.loaded ? Veh.loadList().catch(() => {}) : null]); } catch (e) { return; }
     if (onHome && dashKey() !== dashBefore) return render();
     // the portal's "today" room list is re-read by home() itself (at most once a minute)
     if (isHome() && window.Svc && Svc.loaded) { Svc.loadList().then(() => { if (isHome()) home(); }).catch(() => {}); return; }
@@ -1261,7 +1261,7 @@
   }, 60000);
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
   // shared with js/svc.js (จองห้องประชุม)
-  window.TK = { Store, setPage, me, DEPTS, render };
+  window.TK = { Store, setPage, me, DEPTS, render, signPad, signField, trimSignImg };
   window.Repair = { _test: { waitsOnMe, CAT, ST, parseInv, jobUsage, isLow, formHtml, pdfName, HEAD_BUILDING } };
   boot();
 })();

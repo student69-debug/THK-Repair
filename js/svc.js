@@ -209,7 +209,7 @@
     const minD = addDays(today(), Math.max(0, Number(S.rules.min_days_ahead) || 0)), maxD = addDays(today(), Number(S.rules.max_days_ahead) || 30);
     const sel = (name, cur) => `<select class="select" name="${name}" aria-label="${name === 't0' ? 'เวลาเริ่ม' : 'เวลาสิ้นสุด'}">${SLOTS.map((s) => `<option ${s === cur ? 'selected' : ''}>${s}</option>`).join('')}</select>`;
     const R = '<span class="req">*</span>';
-    const depts = T().DEPTS.filter((x) => x !== 'งานกิจการนักเรียน' || (b && b.unit_name === x)); // owner, 9 Dec 2026: not a choice when booking a room
+    const depts = [...T().DEPTS, ...(b && b.unit_name && !T().DEPTS.includes(b.unit_name) ? [b.unit_name] : [])]; // งานกิจการนักเรียน left the list for every form (owner, 10 Dec 2026)
     T().setPage(b ? 'แก้ไขคำขอ ' + (b.doc_no || '') : 'จองห้องประชุม', `<form class="card" id="sf"><div class="card-body form-grid">
       ${b && b.message ? `<div class="field full"><div class="notice warn">${icon('message-square', 'i16')}<span><b>ข้อความจากผู้อนุมัติ:</b> ${esc(b.message)}</span></div></div>` : ''}
       ${b && ['pending_review', 'ready_for_approval', 'approved'].includes(b.status) ? `<div class="field full"><div class="notice warn">${icon('triangle-alert', 'i16')}<span>คำขอนี้ส่งแล้ว ถ้าแก้ วัน เวลา ห้อง จำนวนคน หรือบริการ ความเห็นเดิมจะหมดอายุและต้องตรวจใหม่${b.status === 'approved' ? ' (การอนุมัติเดิมถูกยกเลิก)' : ''}</span></div></div>` : ''}
