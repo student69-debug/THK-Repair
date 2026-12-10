@@ -88,7 +88,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210f` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210g` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
@@ -490,3 +490,14 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
     no "กำลังโหลด…"; after a save the list is marked stale (`S.at = 0`).
   - Not done (next): one svc_calendar / veh_calendar call when the day range and the month range overlap; reading notices only when the bell count changed.
 - Checked headless (fake database) at 375 / 768 / 1280: board, svc day / month / mine / detail + review dialog, veh day / month — no JS error, nothing wider.
+
+## Round 15 (10 Dec 2026, ?v=20261210g): vehicle steps, print box, room-booking roles fix
+
+- Vehicle request page: step 5 is "ผู้อำนวยการ" (no "(กระดาษ)"; also the status badge and the officer's button); step 6 "คืนรถ" shows only when the
+  vehicle is a pickup (assigned car kind contains กระบะ, or want_kind รถกระบะ before assignment) and the requester gets the "บันทึกคืนรถ" button only
+  for a pickup — vans / truck: the driver or an officer records the hand-back (the database still allows the requester; looks only).
+- Vehicle print: the doc-number box at the top right is removed (the number stays in the PDF file name at the top). The repair print keeps its box.
+- **Fix "column reference e is ambiguous" on ตั้งค่าห้องประชุม → บันทึกสิทธิ์:** migration `20261210180000_svc_admin_roles_fix.sql` (applied):
+  svc_admin_roles loop variable `v_el`, alias `j` (same bug as veh_admin_roles in round 13). Rolled-back call as the admin = 4 roles saved.
+- Owner asked: sirisak.wich@thk.ac.th gets EVERY room-booking role to test (all 6 units staff + lead, approver, override = 14 rows, by_name
+  'ตั้งค่าโดยระบบ (ทดสอบ)') — **to be narrowed later by the owner** on ตั้งค่าห้องประชุม → people.

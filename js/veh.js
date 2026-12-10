@@ -9,7 +9,7 @@
   const V = window.Veh = { vehicles: [], rules: {}, names: {}, myRoles: [], allRoles: [], list: [], heads: null, staff: null, loaded: false };
   const ST = {
     draft: ['ร่าง', 'b-neutral'], pending_head: ['รอหัวหน้ากลุ่มฯ/งาน', 'b-warning'], pending_officer: ['รองานยานพาหนะจัดรถ', 'b-warning'], pending_deputy: ['รอรองผู้อำนวยการ', 'b-warning'],
-    pending_director: ['รอผู้อำนวยการ (กระดาษ)', 'b-info'], approved: ['อนุญาตแล้ว', 'b-success'], returned: ['คืนรถแล้ว · รอตรวจรับ', 'b-info'], done: ['เสร็จสิ้น', 'b-success'],
+    pending_director: ['รอผู้อำนวยการ', 'b-info'], approved: ['อนุญาตแล้ว', 'b-success'], returned: ['คืนรถแล้ว · รอตรวจรับ', 'b-info'], done: ['เสร็จสิ้น', 'b-success'],
     needs_revision: ['ส่งกลับแก้ไข', 'b-danger'], rejected: ['ไม่อนุญาต', 'b-danger'], cancelled: ['ยกเลิก', 'b-neutral'],
   };
   const MODE = { school: 'ใช้รถโรงเรียน', shared: 'ไปกับรถเที่ยวอื่น (ทางผ่าน)', private: 'ใช้รถส่วนตัว เบิกตามระเบียบ', hire: 'จ้างเหมารถ (จัดซื้อ-จ้าง)', bus: 'รถประจำทาง', other: 'อื่น ๆ' };
@@ -338,6 +338,7 @@
     const x = V.list.find((r) => r.id === id) || await V.one(id);
     if (!x) return T().setPage('ไม่พบรายการ', `<div class="card"><div class="card-body">${UI.empty('ไม่พบคำขอนี้ หรือคุณไม่มีสิทธิ์ดู', 'search-x')}</div></div>`);
     const mine = x.requester_id === me(), car = veh(x.vehicle_id), host = x.share_of ? V.list.find((r) => r.id === x.share_of) : null;
+    const pickup = car ? /กระบะ/.test(car.kind || '') : x.want_kind === 'รถกระบะ';
     const b = (a, label, cls = 'secondary', ic = 'check') => `<button class="btn ${cls}" data-a="${a}">${icon(ic, 'i16')}${label}</button>`;
     const btns = [];
     if (mine && ['draft', 'needs_revision', 'pending_head', 'pending_officer', 'pending_deputy'].includes(x.status)) btns.push(`<a class="btn blue" href="#/veh/edit/${esc(x.id)}">${icon('pencil', 'i16')}แก้ไข${['draft', 'needs_revision'].includes(x.status) ? ' / ยื่น' : ''}</a>`);
@@ -345,14 +346,16 @@
     if (officer() && ['pending_officer', 'pending_deputy'].includes(x.status)) btns.push(b('officer', x.status === 'pending_officer' ? 'จัดรถ / ลงนาม' : 'เปลี่ยนการจัดรถ', x.status === 'pending_officer' ? 'primary' : 'secondary', 'car-front'));
     if (officer() && x.status === 'pending_officer') btns.push(b('revise', 'ส่งกลับแก้ไข', 'amber', 'undo-2'));
     if (deputyOk() && x.status === 'pending_deputy') btns.push(b('deputy_ok', 'เห็นควรอนุญาต', 'green', 'stamp'), b('deputy_no', 'ไม่อนุญาต', 'accent', 'x'), b('revise', 'ส่งกลับแก้ไข', 'amber', 'undo-2'));
-    if (officer() && x.status === 'pending_director') btns.push(b('director', 'บันทึกผลผู้อำนวยการ (กระดาษ)', 'primary', 'file-signature'));
-    if (x.status === 'approved' && ['school', 'shared'].includes(x.mode) && started(x) && (mine || x.driver_user === me() || officer())) btns.push(b('return', 'บันทึกคืนรถ', 'green', 'key-round'));
+    if (officer() && x.status === 'pending_director') btns.push(b('director', 'บันทึกผลผู้อำนวยการ', 'primary', 'file-signature'));
+    if (x.status === 'approved' && ['school', 'shared'].includes(x.mode) && started(x) && ((mine && pickup) || x.driver_user === me() || officer())) btns.push(b('return', 'บันทึกคืนรถ', 'green', 'key-round'));
     if (officer() && (x.status === 'returned' || (x.status === 'approved' && !['school', 'shared'].includes(x.mode)))) btns.push(b('return_ok', x.status === 'returned' ? 'ตรวจรับรถคืน · ปิดงาน' : 'ปิดงาน', 'primary', 'circle-check'));
     if (x.status !== 'draft') btns.push(b('print', x.status === 'pending_director' ? 'พิมพ์เสนอผู้อำนวยการ / PDF' : 'พิมพ์ / PDF', 'secondary', 'printer'));
     if ((mine && !['done', 'rejected', 'cancelled', 'returned'].includes(x.status)) || (officer() && OPEN.includes(x.status) && x.status !== 'returned')) btns.push(b('cancel', 'ยกเลิกคำขอ', 'ghost', 'ban'));
     const kv = (k, val) => (val ? `<div>${esc(k)}</div><div>${val}</div>` : '');
     const sign = (p, who, name, at) => (p ? `<div class="veh-sg"><div class="muted small">${esc(who)}</div>${pic(p, `class="rp-sign-img" alt="ลายมือชื่อ${esc(who)}"`)}<div class="small">${esc(name || '')}${at ? ' · ' + esc(fmt(at)) : ''}</div></div>` : '');
-    const steps = [['ผู้ขอ', x.submitted_at], ['หัวหน้า', x.head_at], ['งานยานพาหนะ', x.officer_at], ['รองผู้อำนวยการ', x.deputy_at], ['ผู้อำนวยการ (กระดาษ)', x.director_at], ['คืนรถ', x.returned_at || x.return_ok_at]];
+    // owner, 10 Dec 2026: the hand-back step shows only for the pickup (the requester drives it; vans / truck have their own driver)
+    const steps = [['ผู้ขอ', x.submitted_at], ['หัวหน้า', x.head_at], ['งานยานพาหนะ', x.officer_at], ['รองผู้อำนวยการ', x.deputy_at], ['ผู้อำนวยการ', x.director_at],
+      ...(pickup ? [['คืนรถ', x.returned_at || x.return_ok_at]] : [])];
     const stepHtml = `<div class="veh-flow">${steps.map(([l, at], i) => `<div class="veh-fs${at ? ' on' : ''}"><span>${at ? icon('check', 'i16') : i + 1}</span><small>${esc(l)}</small></div>`).join('')}</div>`;
     const modeText = x.mode ? (x.mode === 'school' ? `${esc(vehName(car))} · ${esc(TRIP[x.trip_mode] || '')}<br>พนักงานขับรถ ${esc(x.driver_name || '-')}${x.driver_phone ? ` · <a href="tel:${esc(x.driver_phone)}">${esc(x.driver_phone)}</a>` : ''}`
       : x.mode === 'shared' ? `ทางผ่าน ร่วมกับ ${esc(host ? host.doc_no : 'เที่ยวรถอื่น')} · ${esc(vehName(car))}<br>พนักงานขับรถ ${esc(x.driver_name || '-')}`
@@ -520,7 +523,7 @@
     const multi = x.starts_at && x.ends_at && bkkDate(x.starts_at) !== bkkDate(x.ends_at);
     return `<div class="rq rq2 vq">
       <div class="fname">${esc(pdfName(x))}</div>
-      <div class="docno">${esc(x.doc_no || 'ร่าง')}</div>
+
       <h2 class="vq-t">แบบขออนุญาตใช้รถยนต์โรงเรียนไปราชการ</h2>
       <p class="r">วันที่ ${dot(th(x.submitted_at, { day: 'numeric' }), '40px', 'c')} เดือน ${dot(th(x.submitted_at, { month: 'long' }), '110px', 'c')} พ.ศ. ${dot(yr(x.submitted_at), '55px', 'c')}</p>
       <p>เรียน ผู้อำนวยการโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p>
