@@ -323,3 +323,12 @@ a.hm-tile:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(11,58,66,.
 .tk-mfa input[name=code]{letter-spacing:.3em;font-size:20px}
 @media (max-width:640px){.tk-mfa button[type=submit]{min-height:44px}}
 .tk-mfa .tk-mt-acts{flex-direction:column}.tk-mfa .tk-mt-acts .btn{width:100%;white-space:normal;height:auto;min-height:44px}
+/* first-paint loading card (index.html #gate): logo + three bouncing dots */
+.boot-card{max-width:340px;width:calc(100% - 32px);margin:auto;padding:28px 24px 20px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}
+.boot-card .boot-logo{width:180px;max-width:70%;height:auto;margin-bottom:6px;mix-blend-mode:multiply}
+.boot-card b{font-size:18px}.boot-card p{margin:0}
+.dot-loader{display:flex;gap:8px;justify-content:center;padding:10px 0 4px}
+.dot-loader span{width:10px;height:10px;border-radius:50%;background:var(--navy-600,#1F7A87);animation:dot-b 1.2s infinite ease-in-out both}
+.dot-loader span:nth-child(2){animation-delay:.16s;background:#1F6FD1}.dot-loader span:nth-child(3){animation-delay:.32s;background:#F5B700}
+@keyframes dot-b{0%,80%,100%{transform:translateY(0);opacity:.45}40%{transform:translateY(-8px);opacity:1}}
+@media (prefers-reduced-motion:reduce){.dot-loader span{animation:none;opacity:.8}}
