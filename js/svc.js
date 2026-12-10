@@ -104,8 +104,13 @@
   async function dash(q) {
     const now = new Date(), td = today();
     const day = /^\d{4}-\d{2}-\d{2}$/.test(q.get('d') || '') ? q.get('d') : td;
-    const [a, bq] = await Promise.all([sb().rpc('svc_calendar', { p_from: td, p_to: addDays(td, 14) }), day === td ? null : sb().rpc('svc_calendar', { p_from: day, p_to: day })]);
-    const err = (a.error || (bq && bq.error) || {}).message;
+    // รายวัน / รายเดือน + a donut of the month's room use (owner, 10 Dec 2026)
+    const isM = q.get('v') === 'm', month = /^\d{4}-(0[1-9]|1[0-2])$/.test(q.get('m') || '') ? q.get('m') : day.slice(0, 7);
+    const [mf, mt] = T().monthRange(month);
+    const [a, bq, mq] = await Promise.all([sb().rpc('svc_calendar', { p_from: td, p_to: addDays(td, 14) }), day === td || isM ? null : sb().rpc('svc_calendar', { p_from: day, p_to: day }),
+      sb().rpc('svc_calendar', { p_from: mf, p_to: mt })]);
+    const err = (a.error || (bq && bq.error) || mq.error || {}).message;
+    const monthEv = (mq.data || []).filter((e) => e.room_id);
     const near = a.data || [];
     const d0 = new Date(day + 'T00:00:00+07:00'), d1 = new Date(d0.getTime() + 864e5);
     const onDay = (e, s, z) => new Date(e.span_from) < z && new Date(e.span_to) > s;
@@ -134,6 +139,19 @@
           <div class="svc-tl-track free" data-room="${esc(r.id)}" title="กดช่องว่างเพื่อจองเวลานี้">${dayEv.filter((e) => e.room_id === r.id).map(evHtml).join('')}${nowLine}</div></div>`).join('') || `<p class="muted">ยังไม่มีห้องที่เปิดให้จอง</p>`}
       </div></div>
       <div class="svc-legend"><span><i class="lg free"></i>ว่าง (กดช่องว่างเพื่อจอง)</span><span><i class="lg ok"></i>อนุมัติแล้ว</span><span><i class="lg wait"></i>รอพิจารณา</span><span><i class="lg mine"></i>การจองของฉัน</span>${day === td ? '<span><i class="lg now"></i>เวลาปัจจุบัน</span>' : ''}</div>`;
+    const m0 = new Date(mf + 'T00:00:00+07:00'), m1 = new Date(new Date(mt + 'T00:00:00+07:00').getTime() + 864e5);
+    const hrs = (e) => Math.max(0, (Math.min(new Date(e.ends_at), m1) - Math.max(new Date(e.starts_at), m0)) / 36e5);
+    const usage = rooms.map((r, k) => { const l = monthEv.filter((e) => e.room_id === r.id); return [r.name, l.length, T().PAL[k % T().PAL.length], `${Math.round(l.reduce((s, e) => s + hrs(e), 0) * 10) / 10} ชม.`]; });
+    const okN = monthEv.filter((e) => OK_ST.includes(e.status)).length;
+    const donutCard = `<div class="card"><div class="card-head"><h3>${icon('chart-pie')} ภาพรวมการใช้ห้อง</h3><span class="muted small">${esc(T().thMonth(month))}</span></div><div class="card-body">
+        ${T().donut(usage, monthEv.length.toLocaleString('th-TH'), 'การจองทั้งเดือน', `<div class="muted small" style="margin-top:6px">อนุมัติแล้ว ${okN} · รอพิจารณา ${monthEv.length - okN}</div>`)}</div></div>`;
+    const viewTabs = `<div class="tabs mv-tabs"><button type="button" class="tab ${isM ? '' : 'active'}" data-href="#/svc?d=${day}">${icon('calendar-days', 'i16')}รายวัน</button><button type="button" class="tab ${isM ? 'active' : ''}" data-href="#/svc?v=m&m=${month}">${icon('calendar-range', 'i16')}รายเดือน</button></div>`;
+    const monthView = `<div class="svc-daynav"><a class="btn secondary sm" href="#/svc?v=m&m=${T().addMonth(month, -1)}" aria-label="เดือนก่อน">${icon('chevron-left', 'i16')}</a>
+        <b class="svc-dayname">${esc(T().thMonth(month))}</b><a class="btn secondary sm" href="#/svc?v=m&m=${T().addMonth(month, 1)}" aria-label="เดือนถัดไป">${icon('chevron-right', 'i16')}</a>
+        ${month !== td.slice(0, 7) ? `<a class="btn ghost sm" href="#/svc?v=m">เดือนนี้</a>` : ''}</div>
+      ${T().monthGrid(month, monthEv, { link: (e) => (canOpen(e) ? `#/svc/r/${e.id}` : null), text: (e) => `${bkkTime(e.starts_at)} ${e.title}`,
+        cls: (e) => `${OK_ST.includes(e.status) ? 'ok' : 'wait'}${e.mine ? ' mine' : ''}`, dayHref: (ymd) => `#/svc?d=${ymd}` })}
+      <div class="svc-legend"><span><i class="lg ok"></i>อนุมัติแล้ว</span><span><i class="lg wait"></i>รอพิจารณา</span><span><i class="lg mine"></i>การจองของฉัน</span><span>กดวันที่เพื่อดูตารางรายวัน</span></div>`;
     const up = near.filter((e) => new Date(e.ends_at) > now).slice(0, 8);
     const upHtml = up.length ? up.map((e) => `<${canOpen(e) ? `a href="#/svc/r/${esc(e.id)}"` : 'div'} class="svc-up">
         <div class="svc-up-t"><b>${esc(bkkTime(e.starts_at))}</b><small>${esc(bkkTime(e.ends_at))}</small><small>${esc(thDate(e.starts_at))}</small></div>
@@ -144,11 +162,11 @@
       <div class="svc-sts">${st('blue', 'calendar-days', 'การจองวันนี้', todayN, 'รายการทั้งหมดวันนี้', '#/svc')}${st('green', 'door-open', 'ห้องว่างตอนนี้', rooms.filter((r) => !busyNow.has(r.id)).length, `จากทั้งหมด ${rooms.length} ห้อง`, '#/svc')}
         ${st('purple', 'building-2', 'ห้องทั้งหมด', rooms.length, 'ห้องที่เปิดให้จอง', '#/svc/cal')}${st('orange', 'user-check', 'รอพิจารณา', waitN, 'ใน 14 วันข้างหน้า', approver() ? '#/svc/all' : '#/svc/inbox')}</div>
       <div class="svc-dgrid"><div class="card"><div class="card-head"><h3>ตารางการใช้ห้อง</h3><a class="small" href="#/svc/cal">ปฏิทินรายสัปดาห์ →</a></div><div class="card-body">
-          <div class="svc-daynav"><a class="btn secondary sm" href="#/svc?d=${addDays(day, -1)}" aria-label="วันก่อน">${icon('chevron-left', 'i16')}</a>
+          ${viewTabs}${isM ? monthView : `<div class="svc-daynav"><a class="btn secondary sm" href="#/svc?d=${addDays(day, -1)}" aria-label="วันก่อน">${icon('chevron-left', 'i16')}</a>
             <input class="input" type="date" id="svc-day" value="${esc(day)}" aria-label="เลือกวันที่"><a class="btn secondary sm" href="#/svc?d=${addDays(day, 1)}" aria-label="วันถัดไป">${icon('chevron-right', 'i16')}</a>
             ${day !== td ? `<a class="btn ghost sm" href="#/svc">วันนี้</a>` : ''}<b class="svc-dayname">${esc(thLong(day))}${day === td ? ' (วันนี้)' : ''}</b></div>
-          ${timeline}</div></div>
-        <div class="card"><div class="card-head"><h3>การจองที่กำลังจะถึง</h3></div><div class="card-body svc-ups">${upHtml}</div></div></div>`);
+          ${timeline}`}</div></div>
+        <div class="dg-col">${donutCard}<div class="card"><div class="card-head"><h3>การจองที่กำลังจะถึง</h3></div><div class="card-body svc-ups">${upHtml}</div></div></div></div>`);
     const di = document.querySelector('#svc-day'); if (di) di.addEventListener('change', () => { if (di.value) location.hash = '#/svc?d=' + di.value; });
     document.querySelectorAll('.svc-tl-track.free').forEach((tr) => tr.addEventListener('click', (e) => {
       if (e.target.closest('.svc-tl-ev')) return;

@@ -274,3 +274,50 @@ a.hm-tile:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(11,58,66,.
 .rq2.vq .vq-sg2{margin:10px 0 4px}
 .rq2.vq .vq-op{align-items:start;margin-top:10px}
 .rq2.vq .vq-n2{padding-left:72px;display:inline-block}
+
+/* ---- round 13 (10 Dec 2026): KPI counters, month grid, จัดการระบบ, maintenance ---- */
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:14px}
+.kpi{border-radius:14px;padding:10px 12px;background:#f6fafb;border-left:4px solid var(--c);min-width:0}
+.kpi strong{display:block;font-family:'Kanit',sans-serif;font-size:22px;line-height:1.1;color:var(--ink-900,#10262b)}
+.kpi span{display:block;font-size:12.5px;color:#55666b;overflow-wrap:anywhere}
+.kpi.all{grid-column:1/-1;background:linear-gradient(135deg,#e2f4f5,#c9ebed);border-left-color:var(--navy-700)}
+.kpi.all strong{font-size:26px}
+.dg-col{display:flex;flex-direction:column;gap:16px;min-width:0}.dg-col>.card{margin:0}
+.mv-tabs{margin-bottom:12px}.mv-tabs .tab{display:inline-flex;align-items:center;gap:6px}
+.mg{min-width:0}
+.mg-h,.mg-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.mg-h span{text-align:center;font-size:12.5px;color:#55666b;font-weight:600;padding:4px 0}
+.mg-c{min-height:92px;border:1px solid #e1ecee;border-radius:10px;padding:4px;background:#fff;min-width:0;display:flex;flex-direction:column;gap:3px}
+.mg-c.out{background:transparent;border-color:transparent}
+.mg-c.today{border-color:var(--navy-600,#1F7A87);box-shadow:inset 0 0 0 1px var(--navy-600,#1F7A87)}
+.mg-d{display:flex;align-items:center;justify-content:space-between;gap:4px;text-decoration:none;color:inherit;font-weight:600;font-size:13px;padding:1px 3px;border-radius:6px}
+.mg-d:hover{background:#eef7f8}
+.mg-d em{font-style:normal;font-size:11px;background:var(--navy-700);color:#fff;border-radius:999px;padding:0 6px;line-height:17px}
+.mg-c.today .mg-d span{background:var(--navy-700);color:#fff;border-radius:999px;padding:0 6px}
+.mg-evs{display:flex;flex-direction:column;gap:2px;min-width:0}
+.mg-ev{display:block;font-size:11.5px;line-height:1.3;padding:1px 5px;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:none;color:#7f1d1d}
+.mg-ev.ok{background:#fbd0d4}
+.mg-ev.wait{background:#fde7c2;color:#7c4a03}
+.mg-ev.mine{box-shadow:inset 0 0 0 1.5px #b3121a;font-weight:700}
+.mg-more{font-size:11px;color:var(--navy-700);text-decoration:none;padding-left:4px}
+@media (max-width:640px){
+  .mg-h,.mg-g{gap:2px}.mg-c{min-height:46px;padding:2px}.mg-evs{display:none}
+  .mg-d{flex-direction:column;justify-content:center;height:100%;min-height:40px;font-size:13px}
+  .mg-c.has{background:#eef7f8}
+  .dsh-pie{flex-direction:column;align-items:center;text-align:left}.dsh-pl{align-self:center}
+  .kpi strong{font-size:20px}.kpi.all strong{font-size:22px}
+}
+.tk-banner{margin-bottom:14px}
+.tk-sws{display:flex;flex-direction:column;gap:10px}
+.tk-sw{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid #e1ecee;border-radius:14px;background:#fbfdfd;flex-wrap:wrap}
+.tk-sw .grow{min-width:180px;flex:1}.tk-sw b{display:block}.tk-sw small{display:block;color:#55666b;font-size:13px}
+.tk-sw-ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#dff2f3;color:var(--navy-800);flex:none}
+.tk-sw.danger .tk-sw-ic{background:#fde7c2;color:#7c4a03}
+.tk-sw .switch{margin-left:auto}
+.tk-note{display:flex;gap:8px;flex-wrap:wrap}.tk-note .input{flex:1;min-width:200px}
+.tk-closed .card-body{text-align:center;padding:40px 20px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.tk-closed-ic{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:#fde7c2;color:#7c4a03}
+.tk-closed-ic svg{width:30px;height:30px}
+.tk-mt-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.tk-mt-acts .btn{flex:1;min-width:140px;justify-content:center}
+@media (max-width:640px){.tk-sw .switch{width:48px}.tk-mt-acts .btn,.tk-note .btn{min-height:44px}}
+.tk-mt{display:flex;flex-direction:column;gap:14px}.tk-mt .tk-mt-acts{margin-top:4px}

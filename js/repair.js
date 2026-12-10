@@ -157,7 +157,7 @@
         + a('veh/inbox', 'inbox', window.Veh && Veh.loaded && Veh.waiting().length ? `รอฉันดำเนินการ (${Veh.waiting().length})` : 'รอฉันดำเนินการ')
         + (window.Veh && Veh.loaded && (Store.isAdmin() || Veh.myRoles.includes('admin')) ? a('veh/admin', 'settings-2', 'ตั้งค่ารถ') : ''))
       + grp('store', 'package', 'คลังพัสดุ', Store.staff() ? a('inv', 'boxes', 'รายการพัสดุ') : '')
-      + grp('sys', 'settings', 'ระบบ', Store.isAdmin() ? a('roles', 'users', 'ผู้ใช้และสิทธิ์') : '');
+      + grp('sys', 'settings', 'ระบบ', Store.isAdmin() ? a('sys', 'sliders-horizontal', 'จัดการระบบ') + a('roles', 'users', 'ผู้ใช้และสิทธิ์') : '');
     // phones: floating pill bar like the reference; the full menu stays behind "เมนู"
     const bn = $('#bnav');
     if (bn) {
@@ -170,7 +170,7 @@
   }
   function setPage(title, html) {
     $('#page-title').textContent = title;
-    $('#content').innerHTML = html;
+    $('#content').innerHTML = tkBanner() + html;
     nav(); bell(); UI.refreshIcons(); UI.hydratePhotos($('#content')); UI.paginate($('#content'));
     if (window.Push) Push.fillAll($('#content'));
     document.querySelector('.shell').classList.remove('nav-open');
@@ -192,6 +192,40 @@
   const URANK = { emergency: 0, urgent: 1, normal: 2 };
   const docKey = (d) => { const m = String(d || '').match(/(\d{4})-(\d+)$/); return m ? m[1] + m[2].padStart(6, '0') : String(d || ''); };
   const bOrder = (b) => { const i = BUILDINGS.indexOf(b); return i < 0 ? 99 : i; };
+
+  /* ---- shared pieces (round 13, owner 10 Dec 2026): donut + KPI counters + month grid, used by ภาพรวมงานซ่อม, ภาพรวมห้องประชุม and คิวการใช้รถ ---- */
+  const PAL = ['#4285f4', '#f4a14d', '#26b5c9', '#a57de0', '#34a853', '#ea4c89', '#7c8b99', '#f2c94c'];
+  // segs = [[label, value, colour, extra text]]; big / small = the centre; foot = html (caller escapes)
+  function donut(segs, big, small, foot = '') {
+    const total = segs.reduce((s, x) => s + Number(x[1] || 0), 0);
+    let acc = 0;
+    const arcs = total ? segs.map(([, v, col]) => { const p = (Number(v || 0) / total) * 100; const s = p ? `<circle r="15.915" cx="21" cy="21" fill="none" stroke="${col}" stroke-width="7" stroke-dasharray="${p.toFixed(3)} ${(100 - p).toFixed(3)}" stroke-dashoffset="${(25 - acc).toFixed(3)}"></circle>` : ''; acc += p; return s; }).join('') : '';
+    const legend = segs.map(([l, v, col, extra]) => `<div><i style="background:${col}"></i>${esc(l)} <b>${Number(v || 0).toLocaleString('th-TH')}</b>${total ? ` <span class="muted small">(${((Number(v || 0) / total) * 100).toFixed(1)}%)</span>` : ''}${extra ? ` <span class="muted small">· ${esc(extra)}</span>` : ''}</div>`).join('');
+    return `<div class="dsh-pie"><div class="dsh-donut"><svg viewBox="0 0 42 42" aria-hidden="true"><circle r="15.915" cx="21" cy="21" fill="none" stroke="#e6eef0" stroke-width="7"></circle>${arcs}</svg><div><b>${esc(big)}</b><span>${esc(small)}</span></div></div><div class="dsh-pl">${legend}${foot}</div></div>`;
+  }
+  // kpis = [[label, value, colour]]; the first is the total
+  const kpiRow = (kpis) => `<div class="kpi-row">${kpis.map(([l, v, col], k) => `<div class="kpi${k ? '' : ' all'}" style="--c:${col}"><strong>${esc(Number(v || 0).toLocaleString('th-TH'))}</strong><span>${esc(l)}</span></div>`).join('')}</div>`;
+  const TH_MON = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+  const ymdBkk = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(d);
+  const thMonth = (ym) => `${TH_MON[Number(ym.slice(5, 7)) - 1]} ${Number(ym.slice(0, 4)) + 543}`;
+  const addMonth = (ym, n) => { const d = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1 + n, 1)); return d.toISOString().slice(0, 7); };
+  const monthDays = (ym) => [`${ym}-01`, `${ym}-${String(new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).getUTCDate()).padStart(2, '0')}`];
+  /* month calendar: Sunday first; o = { link(e) → href | null, text(e), cls(e), dayHref(ymd) }; phones show a count per day, a tap opens that day */
+  function monthGrid(ym, evs, o) {
+    const [y, m] = [Number(ym.slice(0, 4)), Number(ym.slice(5, 7))];
+    const lead = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), days = new Date(Date.UTC(y, m, 0)).getUTCDate(), td = ymdBkk(new Date());
+    const cells = [];
+    for (let i = 0; i < lead; i++) cells.push('<div class="mg-c out"></div>');
+    for (let d = 1; d <= days; d++) {
+      const ymd = `${ym}-${String(d).padStart(2, '0')}`, s = new Date(ymd + 'T00:00:00+07:00'), z = new Date(s.getTime() + 864e5);
+      const list = evs.filter((e) => new Date(e.starts_at) < z && new Date(e.ends_at) > s);
+      const chips = list.slice(0, 3).map((e) => { const h = o.link(e), c = `mg-ev ${o.cls(e)}`, t = esc(o.text(e)); return h ? `<a class="${c}" href="${esc(h)}" title="${t}">${t}</a>` : `<span class="${c}" title="${t}">${t}</span>`; }).join('');
+      cells.push(`<div class="mg-c${ymd === td ? ' today' : ''}${list.length ? ' has' : ''}"><a class="mg-d" href="${esc(o.dayHref(ymd))}" aria-label="${esc(`${d} ${thMonth(ym)} · ${list.length} รายการ`)}"><span>${d}</span>${list.length ? `<em>${list.length}</em>` : ''}</a>
+        <div class="mg-evs">${chips}${list.length > 3 ? `<a class="mg-more" href="${esc(o.dayHref(ymd))}">+ อีก ${list.length - 3}</a>` : ''}</div></div>`);
+    }
+    while (cells.length % 7) cells.push('<div class="mg-c out"></div>');
+    return `<div class="mg"><div class="mg-h">${['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'].map((x) => `<span>${x}</span>`).join('')}</div><div class="mg-g">${cells.join('')}</div></div>`;
+  }
   function dashHtml() {
     const D = Store.dash;
     const head = `<div class="card-head"><h3>${icon('activity')} คิวกำลังดำเนินการซ่อมขณะนี้</h3><span class="muted small">แยกตามหมวดงาน</span></div>`;
@@ -213,23 +247,24 @@
     // accumulated requests per building, coloured by type of job
     const per = new Map();
     (D.by_building || []).forEach((r) => { const m = per.get(r.building) || {}; m[r.category] = (m[r.category] || 0) + Number(r.n); per.set(r.building, m); });
-    const rows = [...per.entries()].map(([b, m]) => [b, m, DCAT.reduce((s, [k]) => s + (m[k] || 0), 0)]).sort((a, b) => bOrder(a[0]) - bOrder(b[0]) || a[0].localeCompare(b[0], 'th'));
+    // most requests first, always (owner, 10 Dec 2026); a tie keeps the form's building order
+    const rows = [...per.entries()].map(([b, m]) => [b, m, DCAT.reduce((s, [k]) => s + (m[k] || 0), 0)]).sort((a, b) => b[2] - a[2] || bOrder(a[0]) - bOrder(b[0]) || a[0].localeCompare(b[0], 'th'));
     const max = Math.max(1, ...rows.map((r) => r[2]));
     const bars = rows.length ? rows.map(([b, m, t]) => `<div class="dsh-row"><div class="dsh-bl">${esc(b)}</div><div class="dsh-bar">
         ${DCAT.filter(([k]) => m[k]).map(([k, l, , col]) => `<span style="width:${(m[k] / max) * 100}%;background:${col}" title="${esc(l)} ${m[k]}">${m[k]}</span>`).join('')}<em>${t}</em></div></div>`).join('')
       : '<div class="muted">ยังไม่มีการแจ้งซ่อม</div>';
-    // share of each type of job (donut)
-    const total = DCAT.reduce((s, [k]) => s + Number((D.by_category || {})[k] || 0), 0);
-    let acc = 0;
-    const segs = total ? DCAT.map(([k, , , col]) => { const p = (Number(D.by_category[k] || 0) / total) * 100; const s = p ? `<circle r="15.915" cx="21" cy="21" fill="none" stroke="${col}" stroke-width="7" stroke-dasharray="${p.toFixed(3)} ${(100 - p).toFixed(3)}" stroke-dashoffset="${(25 - acc).toFixed(3)}"></circle>` : ''; acc += p; return s; }).join('') : '';
-    const legend = DCAT.map(([k, l, , col]) => { const n = Number((D.by_category || {})[k] || 0); return `<div><i style="background:${col}"></i>${esc(l)} <b>${n}</b>${total ? ` <span class="muted small">(${((n / total) * 100).toFixed(1)}%)</span>` : ''}</div>`; }).join('');
+    // share of each type of job (donut) + KPI counters: all jobs and each type (owner, 10 Dec 2026)
+    const bc = D.by_category || {};
+    const total = DCAT.reduce((s, [k]) => s + Number(bc[k] || 0), 0);
     const st = D.by_status || {};
+    const pie = kpiRow([['งานทั้งหมด', total, 'var(--navy-700)'], ...DCAT.map(([k, l, , col]) => [l.replace(/^งาน/, ''), bc[k], col])])
+      + donut(DCAT.map(([k, l, , col]) => [l, bc[k], col]), total.toLocaleString('th-TH'), 'งานทั้งหมด',
+        `<div class="muted small" style="margin-top:6px">เสร็จแล้ว ${Number(st.completed || 0)} · ไม่อนุมัติ ${Number(st.rejected || 0)} · รออนุมัติ ${Number(st.pending_approval || 0)}</div>`);
     return `<div class="card dsh">${head}<div class="dsh-qs">${cards}</div>
         <div class="muted small dsh-at">ข้อมูล ณ ${fmtDate(D.at, true)} · อัปเดตทุก 1 นาที</div></div>
       <div class="svc-dgrid dsh-grid"><div class="card"><div class="card-head"><h3>${icon('chart-bar')} สถิติการแจ้งซ่อมสะสม แยกตามอาคารและประเภทงาน</h3></div><div class="card-body">
           <div class="dsh-leg">${DCAT.map(([, l, , col]) => `<span><i style="background:${col}"></i>${esc(l)}</span>`).join('')}</div>${bars}</div></div>
-        <div class="card"><div class="card-head"><h3>${icon('chart-pie')} สัดส่วนประเภทงานซ่อม</h3></div><div class="card-body"><div class="dsh-pie"><div class="dsh-donut"><svg viewBox="0 0 42 42" aria-hidden="true"><circle r="15.915" cx="21" cy="21" fill="none" stroke="#e6eef0" stroke-width="7"></circle>${segs}</svg><div><b>${total.toLocaleString('th-TH')}</b><span>งานทั้งหมด</span></div></div>
-          <div class="dsh-pl">${legend}<div class="muted small" style="margin-top:6px">เสร็จแล้ว ${st.completed || 0} · ไม่อนุมัติ ${st.rejected || 0} · รออนุมัติ ${st.pending_approval || 0}</div></div></div></div></div></div>`;
+        <div class="card"><div class="card-head"><h3>${icon('chart-pie')} สัดส่วนประเภทงานซ่อม</h3></div><div class="card-body">${pie}</div></div></div>`;
   }
 
   /* ---- pages ---- */
@@ -309,7 +344,7 @@
     const slides = [
       ['s1', `<div class="cr-main"><span class="cr-kicker">${icon('sparkles', 'i16')}${esc(hi)}</span><h2>สวัสดี ${esc(Store.profile.name || '')}</h2><p>TK-ONE SERVICE · กลุ่มบริหารงานทั่วไป · ทุกบริการในที่เดียว</p></div>
         <div class="cr-nums">${num(waits.length, 'รอคุณดำเนินการ')}</div>
-        <div class="cr-acts"><a class="btn" href="#/new">${icon('square-pen')}แจ้งซ่อม</a><a class="btn out" href="#/svc/new">${icon('calendar-plus')}จองห้องประชุม</a></div>`],
+        <div class="cr-acts"><a class="btn" href="#/new">${icon('square-pen')}แจ้งซ่อม</a><a class="btn out" href="#/svc/new">${icon('calendar-plus')}จองห้องประชุม</a><a class="btn out" href="#/veh/new">${icon('car-front')}ขอใช้รถ</a></div>`],
       ['s2', `<div class="cr-main"><span class="cr-kicker">${icon('wrench', 'i16')}แจ้งซ่อมอาคารสถานที่</span><h2>งานซ่อมที่กำลังดำเนินการ</h2><p>คิวงานทั้งโรงเรียน เรียงตามความเร่งด่วน</p></div>
         <div class="cr-nums">${num(openQ, 'งานกำลังซ่อม')}${num(mine.filter((x) => OPEN.includes(x.status)).length, 'ของฉันที่ยังไม่เสร็จ')}</div>
         <div class="cr-acts"><a class="btn" href="#/board">${icon('layout-dashboard')}ภาพรวมงานซ่อม</a><a class="btn out" href="#/mine">${icon('list')}คำร้องของฉัน</a></div>`],
@@ -1057,12 +1092,80 @@
     bell(); UI.refreshIcons();
   }
 
+  /* ---- จัดการระบบ (owner, 10 Dec 2026): close each service's new requests apart, and a maintenance mode that keeps everyone but
+     TK-ONE admins out while the site is being changed. State in private.tk_switch via tk_status() / tk_set_status(); private.tk_gate refuses
+     new requests in the database (admins may still test). ---- */
+  const TKS = { repair: ['แจ้งซ่อม', 'wrench'], svc: ['จองห้องประชุม', 'calendar-check'], veh: ['ขอใช้รถ', 'car-front'] };
+  Store.tk = null;
+  Store.loadTk = async () => { const { data, error } = await Store.sb.rpc('tk_status'); if (!error && data) Store.tk = data; return Store.tk; };
+  const tkClosed = (k) => !!(Store.tk && (Store.tk.maintenance || Store.tk[k] === false));
+  function tkBanner() {
+    const s = Store.tk;
+    if (!s || !Store.isAdmin()) return '';
+    const off = Object.keys(TKS).filter((k) => s[k] === false).map((k) => TKS[k][0]);
+    if (!s.maintenance && !off.length) return '';
+    return `<div class="notice warn tk-banner">${icon('construction', 'i16')}<span>${s.maintenance ? '<b>โหมดปิดปรับปรุงเปิดอยู่</b> · ผู้ใช้อื่นเห็นหน้าปิดปรับปรุง คุณ (ผู้ดูแล) ใช้และทดสอบได้ตามปกติ' : ''}${s.maintenance && off.length ? ' · ' : ''}${off.length ? `ปิดรับคำขอ: ${esc(off.join(', '))}` : ''} · <a href="#/sys">จัดการระบบ</a></span></div>`;
+  }
+  function closedPage(k) {
+    const s = Store.tk || {};
+    setPage(TKS[k][0], `<div class="card tk-closed"><div class="card-body"><span class="tk-closed-ic">${icon(s.maintenance ? 'construction' : 'circle-pause')}</span>
+      <h2>${s.maintenance ? 'ระบบปิดปรับปรุงชั่วคราว' : `งาน${esc(TKS[k][0])} ปิดรับคำขอชั่วคราว`}</h2>
+      <p class="muted">${s.note ? esc(s.note) : 'ผู้ดูแลกำลังปรับปรุงและทดสอบระบบ กรุณาลองใหม่ภายหลัง'}</p><a class="btn primary" href="#/">${icon('house')}กลับหน้าแรก</a></div></div>`);
+  }
+  async function sysPage() {
+    if (!Store.isAdmin()) return setPage('จัดการระบบ', `<div class="card"><div class="card-body">${UI.empty('เฉพาะผู้ดูแลระบบ TK-ONE', 'lock')}</div></div>`);
+    setPage('จัดการระบบ', '<div class="card"><div class="card-body muted">กำลังโหลด…</div></div>');
+    await Store.loadTk();
+    const s = Store.tk;
+    if (!s) return setPage('จัดการระบบ', '<div class="notice warn">โหลดสถานะระบบไม่สำเร็จ (ต้องติดตั้ง tk_status ในฐานข้อมูลก่อน)</div>');
+    const sw = (k, label, sub, ic, on, danger) => `<div class="tk-sw${danger ? ' danger' : ''}"><span class="tk-sw-ic">${icon(ic)}</span><div class="grow"><b>${esc(label)}</b><small>${esc(sub)}</small></div>
+      <span class="badge ${on ? (danger ? 'b-danger' : 'b-success') : (danger ? 'b-neutral' : 'b-danger')}">${danger ? (on ? 'เปิดอยู่' : 'ปิดอยู่') : (on ? 'เปิดรับคำขอ' : 'ปิดรับคำขอ')}</span>
+      <label class="switch"><input type="checkbox" data-tk="${k}" ${on ? 'checked' : ''} aria-label="${esc(label)}"><span></span></label></div>`;
+    setPage('จัดการระบบ', `<div class="svc-dh"><div><h2>จัดการระบบ</h2><p class="muted">เปิด / ปิดการรับคำขอของแต่ละบริการ และปิดปรับปรุงทั้งระบบชั่วคราว</p></div></div>
+      <div class="card"><div class="card-head"><h3>${icon('toggle-right')} การรับคำขอใช้บริการ</h3></div><div class="card-body tk-sws">
+        ${Object.entries(TKS).map(([k, [l, ic]]) => sw(k, l, s[k] ? 'ทุกคนยื่นคำขอใหม่ได้' : 'ผู้ใช้ยื่นคำขอใหม่ไม่ได้ (คำขอเดิมยังดำเนินการต่อได้) · ผู้ดูแลยังทดสอบได้', ic, s[k], false)).join('')}
+      </div></div>
+      <div class="card"><div class="card-head"><h3>${icon('construction')} ปิดปรับปรุงระบบชั่วคราว</h3></div><div class="card-body tk-sws">
+        ${sw('maintenance', 'โหมดปิดปรับปรุง (Maintenance)', 'เปิดแล้วผู้ใช้ทุกคนเห็นหน้า "ปิดปรับปรุงชั่วคราว" และยื่นคำขอไม่ได้ · เฉพาะผู้ดูแลระบบ TK-ONE เข้าใช้และทดสอบได้', 'construction', s.maintenance, true)}
+        <label class="field"><span class="label">ข้อความถึงผู้ใช้ (แสดงในหน้าปิดปรับปรุง / ปิดรับคำขอ)</span>
+          <div class="tk-note"><input class="input" id="tk-note" maxlength="300" value="${esc(s.note || '')}" placeholder="เช่น ปรับปรุงระบบ เปิดใช้อีกครั้ง 14:00 น."><button type="button" class="btn secondary" id="tk-note-save">${icon('save', 'i16')}บันทึกข้อความ</button></div></label>
+        <div class="notice info">${icon('info', 'i16')}<span>การแก้หน้าเว็บขึ้นออนไลน์ทันทีที่ส่งขึ้น GitHub จึงใช้โหมดนี้แทนการหยุด deploy: เปิดโหมดก่อนแก้ ทดสอบด้วยบัญชีผู้ดูแล แล้วปิดเมื่อพร้อม</span></div>
+        ${s.by_name ? `<p class="muted small">เปลี่ยนล่าสุดโดย ${esc(s.by_name)} · ${esc(fmtDate(s.updated_at, true))}</p>` : ''}
+      </div></div>`);
+    const save = async (patch, msg) => {
+      const { data, error } = await Store.sb.rpc('tk_set_status', { p: patch });
+      if (error) { UI.toast('บันทึกไม่สำเร็จ: ' + error.message, 'error'); return sysPage(); }
+      Store.tk = data; UI.toast(msg, 'success'); sysPage();
+    };
+    document.querySelectorAll('[data-tk]').forEach((cb) => cb.addEventListener('change', async () => {
+      const k = cb.dataset.tk, on = cb.checked;
+      const text = k === 'maintenance' ? (on ? 'เปิดโหมดปิดปรับปรุง? ผู้ใช้ที่เปิดเว็บอยู่จะเห็นหน้าปิดปรับปรุงภายใน 1 นาที' : 'ปิดโหมดปิดปรับปรุง? ผู้ใช้ทุกคนกลับมาใช้ระบบได้')
+        : (on ? `เปิดรับคำขอ${TKS[k][0]}อีกครั้ง?` : `ปิดรับคำขอ${TKS[k][0]}ชั่วคราว? ผู้ใช้จะยื่นคำขอใหม่ไม่ได้ (ผู้ดูแลยังทดสอบได้)`);
+      if (!(await UI.confirm(text, { title: 'จัดการระบบ', ok: 'ยืนยัน', tone: on === (k === 'maintenance') ? 'warn' : 'info' }))) { cb.checked = !on; return; }
+      save({ [k]: on }, 'บันทึกแล้ว');
+    }));
+    $('#tk-note-save').addEventListener('click', () => save({ note: $('#tk-note').value }, 'บันทึกข้อความแล้ว'));
+  }
+  function maintenanceScreen() {
+    const s = Store.tk || {};
+    redraw = null;
+    authPage(`<div class="tk-mt">${welcomeHtml('ปิดปรับปรุงระบบชั่วคราว', 'TK-ONE SERVICE · กลุ่มบริหารงานทั่วไป')}
+      ${noticeHtml('construction', s.note ? esc(s.note) : 'ผู้ดูแลกำลังปรับปรุงและทดสอบระบบ กรุณาลองใหม่ภายหลัง', 'warn')}
+      <div class="tk-mt-acts"><button type="button" class="btn primary" id="tk-retry">${icon('refresh-cw', 'i16')}ลองอีกครั้ง</button><button type="button" class="btn secondary" id="tk-out">${icon('log-out', 'i16')}ออกจากระบบ</button></div></div>`);
+    $('#tk-retry').addEventListener('click', () => location.reload());
+    $('#tk-out').addEventListener('click', () => sb.auth.signOut().then(() => location.reload()));
+  }
+
   function render() {
     const h = location.hash.replace(/^#\/?/, ''), [path, qs] = h.split('?'), q = new URLSearchParams(qs || '');
     route = h;
     $('#bell-box').hidden = true;
     if (path.startsWith('r/')) return detail(path.slice(2));
     if (path.startsWith('edit/')) { const x = Store.list.find((r) => r.id === path.slice(5) && r.status === 'draft' && r.requester_id === me()); return x ? form(x) : detail(path.slice(5)); }
+    // a service switched off (or maintenance): its request forms are closed for everyone but TK-ONE admins; the database refuses too (private.tk_gate)
+    const svcKey = /^(new|edit\/)/.test(path) ? 'repair' : /^svc\/(new|edit\/)/.test(path) ? 'svc' : /^veh\/(new|edit\/)/.test(path) ? 'veh' : '';
+    if (svcKey && tkClosed(svcKey) && !Store.isAdmin()) return closedPage(svcKey);
+    if (path === 'sys') return sysPage();
     if (path === 'new') return form(null);
     if (['mine', 'approve', 'work', 'all'].includes(path)) return listPage(path, q);
     if (path === 'roles') return rolesPage();
@@ -1196,6 +1299,9 @@
       if (!p || ['pending', 'parent', 'security', 'none'].includes(p.role)) return signInScreen(p && p.role === 'pending' ? 'บัญชีนี้รอผู้ดูแลอนุมัติใน Student Life' : 'บัญชีนี้ใช้ระบบแจ้งซ่อมไม่ได้ (เฉพาะครู / บุคลากร)');
       Store.profile = { ...p, name: p.name || p.email };
       Store.roles = new Set((rr || []).map((r) => r.role));
+      // maintenance mode: only TK-ONE admins get in (before the switch exists in the database, tk_status fails and everything is open)
+      await Store.loadTk().catch(() => null);
+      if (Store.tk && Store.tk.maintenance && !Store.isAdmin()) return maintenanceScreen();
       // the store list only for people with a repair role; a failure (e.g. before the inventory migration) leaves it empty
       await Promise.all([Store.load(), Store.staff() ? Store.loadItems().catch(() => { Store.items = []; }) : null,
         window.Svc ? Svc.init().then(() => Svc.loadList()).catch(() => { /* the module may be unavailable: the rest works */ }) : null,
@@ -1242,7 +1348,15 @@
   });
   // new work from other people: reload the list every 60 s while the tab is shown, redraw when nothing is being typed
   setInterval(async () => {
-    if (document.hidden || !Store.profile || $('#dialog-root').innerHTML || location.hash.match(/^#\/(new|edit|veh\/new|veh\/edit|veh\/admin)/)) return;
+    if (document.hidden || !Store.profile) return;
+    // the switches: maintenance turned on → the maintenance screen; turned off while it shows → start again
+    const wasMaint = !!(Store.tk && Store.tk.maintenance), tkBefore = JSON.stringify(Store.tk);
+    await Store.loadTk().catch(() => null);
+    const maint = !!(Store.tk && Store.tk.maintenance);
+    if (!Store.isAdmin() && maint) { if ($('#gate').hidden && !$('#dialog-root').innerHTML && !/^#\/(new|edit|svc\/(new|edit)|veh\/(new|edit))/.test(location.hash)) maintenanceScreen(); return; }
+    if (!Store.isAdmin() && wasMaint && !maint) return location.reload();
+    const tkChanged = JSON.stringify(Store.tk) !== tkBefore;
+    if ($('#dialog-root').innerHTML || location.hash.match(/^#\/(new|edit|veh\/new|veh\/edit|veh\/admin)/)) return;
     const sig = () => JSON.stringify([Store.list.map((x) => [x.id, x.status, x.updated_at]), Store.items.map((i) => [i.id, i.qty, i.updated_at]),
       window.Veh && Veh.loaded ? Veh.list.map((x) => [x.id, x.status, x.updated_at]) : 0]);
     const before = sig();
@@ -1257,11 +1371,11 @@
     // the portal's "today" room list is re-read by home() itself (at most once a minute)
     if (isHome() && window.Svc && Svc.loaded) { Svc.loadList().then(() => { if (isHome()) home(); }).catch(() => {}); return; }
     // the moves / report tabs read a month on every draw: leave them alone
-    if (sig() !== before && !/tab=(moves|report)/.test(location.hash)) render();
+    if ((tkChanged || sig() !== before) && !/tab=(moves|report)/.test(location.hash)) render();
   }, 60000);
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
   // shared with js/svc.js (จองห้องประชุม)
-  window.TK = { Store, setPage, me, DEPTS, render, signPad, signField, trimSignImg };
+  window.TK = { Store, setPage, me, DEPTS, render, signPad, signField, trimSignImg, donut, kpiRow, monthGrid, thMonth, addMonth, monthRange: monthDays, PAL };
   window.Repair = { _test: { waitsOnMe, CAT, ST, parseInv, jobUsage, isLow, formHtml, pdfName, HEAD_BUILDING } };
   boot();
 })();

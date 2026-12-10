@@ -125,8 +125,14 @@
   async function dash(q) {
     const now = new Date(), td = today();
     const day = /^\d{4}-\d{2}-\d{2}$/.test(q.get('d') || '') ? q.get('d') : td;
-    const [a, bq] = await Promise.all([sb().rpc('veh_calendar', { p_from: td, p_to: addDays(td, 30) }), day === td ? null : sb().rpc('veh_calendar', { p_from: day, p_to: day })]);
-    const err = (a.error || (bq && bq.error) || {}).message;
+    // รายวัน / รายเดือน + a donut of the month's vehicle use (owner, 10 Dec 2026)
+    const isM = q.get('v') === 'm', month = /^\d{4}-(0[1-9]|1[0-2])$/.test(q.get('m') || '') ? q.get('m') : day.slice(0, 7);
+    const [mf, mt] = T().monthRange(month);
+    const [a, bq, mq] = await Promise.all([sb().rpc('veh_calendar', { p_from: td, p_to: addDays(td, 30) }), day === td || isM ? null : sb().rpc('veh_calendar', { p_from: day, p_to: day }),
+      sb().rpc('veh_calendar', { p_from: mf, p_to: mt })]);
+    const err = (a.error || (bq && bq.error) || mq.error || {}).message;
+    // trips of the month: one per request that is not riding along on another trip
+    const monthEv = (mq.data || []).filter((e) => !e.share_of);
     const near = a.data || [];
     const d0 = new Date(day + 'T00:00:00+07:00'), d1 = new Date(d0.getTime() + 864e5);
     const on = (e, s, z) => new Date(e.starts_at) < z && new Date(e.ends_at) > s;
@@ -162,6 +168,22 @@
         <div class="grow"><b>${esc(v.plate)}</b><small>${esc(v.kind)} · ${esc(v.seats)} ที่นั่ง · ${v.has_driver ? 'คนขับ ' + esc(v.driver_name || '-') : 'ไม่มีคนขับประจำ'}</small>
         ${v.fuel_level || v.odometer ? `<small>น้ำมัน ${esc(FUEL[v.fuel_level] || '-')}${v.odometer ? ` · ไมล์ ${esc(Number(v.odometer).toLocaleString('th-TH'))}` : ''}${v.last_return_at ? ` · คืนล่าสุด ${esc(thDate(v.last_return_at))}` : ''}</small>` : ''}
         ${['low', '1q'].includes(v.fuel_level) ? '<span class="badge b-danger">ควรเติมน้ำมัน</span>' : ''}</div>${busyNow.has(v.id) ? '<span class="badge b-warning">ใช้งานอยู่</span>' : '<span class="badge b-success">ว่าง</span>'}</div>`).join('');
+    const m0 = new Date(mf + 'T00:00:00+07:00'), m1 = new Date(new Date(mt + 'T00:00:00+07:00').getTime() + 864e5);
+    const hrs = (e) => Math.max(0, (Math.min(new Date(e.ends_at), m1) - Math.max(new Date(e.starts_at), m0)) / 36e5);
+    const segOf = (l, label, col) => [label, l.length, col, `${Math.round(l.reduce((s, e) => s + hrs(e), 0) * 10) / 10} ชม.`];
+    const usage = cars.map((v, k) => segOf(monthEv.filter((e) => e.vehicle_id === v.id), v.plate, T().PAL[k % T().PAL.length]));
+    const noCar = monthEv.filter((e) => !e.vehicle_id || !cars.some((v) => v.id === e.vehicle_id));
+    if (noCar.length) usage.push(segOf(noCar, 'ยังไม่จัดรถ / รถอื่น', '#b8c4cc'));
+    const okN = monthEv.filter((e) => ['approved', 'returned', 'done'].includes(e.status)).length;
+    const donutCard = `<div class="card"><div class="card-head"><h3>${icon('chart-pie')} ภาพรวมการใช้รถ</h3><span class="muted small">${esc(T().thMonth(month))}</span></div><div class="card-body">
+        ${T().donut(usage, monthEv.length.toLocaleString('th-TH'), 'เที่ยวรถทั้งเดือน', `<div class="muted small" style="margin-top:6px">อนุญาตแล้ว ${okN} · รอลงนาม ${monthEv.length - okN}</div>`)}</div></div>`;
+    const viewTabs = `<div class="tabs mv-tabs"><button type="button" class="tab ${isM ? '' : 'active'}" data-href="#/veh?d=${day}">${icon('calendar-days', 'i16')}รายวัน</button><button type="button" class="tab ${isM ? 'active' : ''}" data-href="#/veh?v=m&m=${month}">${icon('calendar-range', 'i16')}รายเดือน</button></div>`;
+    const monthView = `<div class="svc-daynav"><a class="btn secondary sm" href="#/veh?v=m&m=${T().addMonth(month, -1)}" aria-label="เดือนก่อน">${icon('chevron-left', 'i16')}</a>
+        <b class="svc-dayname">${esc(T().thMonth(month))}</b><a class="btn secondary sm" href="#/veh?v=m&m=${T().addMonth(month, 1)}" aria-label="เดือนถัดไป">${icon('chevron-right', 'i16')}</a>
+        ${month !== td.slice(0, 7) ? '<a class="btn ghost sm" href="#/veh?v=m">เดือนนี้</a>' : ''}</div>
+      ${T().monthGrid(month, monthEv, { link: (e) => (canOpen(e) ? `#/veh/r/${e.id}` : null), text: (e) => `${bkkTime(e.starts_at)} ${e.vehicle_id ? (veh(e.vehicle_id) || {}).plate || '' : ''} ${e.destination || ''}`.replace(/\s+/g, ' '),
+        cls: (e) => `${['approved', 'returned', 'done'].includes(e.status) ? 'ok' : 'wait'}${e.mine ? ' mine' : ''}`, dayHref: (ymd) => `#/veh?d=${ymd}` })}
+      <div class="svc-legend"><span><i class="lg ok"></i>อนุญาตแล้ว</span><span><i class="lg wait"></i>รอลงนาม</span><span><i class="lg mine"></i>คำขอของฉัน</span><span>กดวันที่เพื่อดูตารางรายวัน</span></div>`;
     const up = near.filter((e) => !e.share_of && new Date(e.ends_at) > now && e.status !== 'done').slice(0, 10);
     const upHtml = up.length ? up.map((e) => `<${canOpen(e) ? `a href="#/veh/r/${esc(e.id)}"` : 'div'} class="svc-up">
         <div class="svc-up-t"><b>${esc(bkkTime(e.starts_at))}</b><small>${esc(bkkTime(e.ends_at))}</small><small>${esc(thDate(e.starts_at))}</small></div>
@@ -174,11 +196,11 @@
         ${st('orange', 'inbox', 'รอฉันดำเนินการ', V.waiting().length, 'ลงนาม / จัดรถ / คืนรถ', '#/veh/inbox')}${st('purple', 'clipboard-list', 'รอจัดรถ', toArrange, 'ใน 30 วันข้างหน้า', officer() ? '#/veh/all' : '#/veh')}</div>
       <div class="notice info">${icon('info', 'i16')}<span>จองล่วงหน้า ${esc(V.rules.min_days_ahead ?? 3)}–${esc(V.rules.max_days_ahead ?? 30)} วันก่อนเดินทาง · รถคันเดียวกันซ้อนเวลาไม่ได้ ผู้ยื่นก่อนได้สิทธิ์ก่อน · รถไม่ว่างหรือต้องใช้รถใหญ่กว่า งานยานพาหนะจัดซื้อ-จ้างรถให้</span></div>
       <div class="svc-dgrid"><div class="card"><div class="card-head"><h3>ตารางการใช้รถ</h3></div><div class="card-body">
-          <div class="svc-daynav"><a class="btn secondary sm" href="#/veh?d=${addDays(day, -1)}" aria-label="วันก่อน">${icon('chevron-left', 'i16')}</a>
+          ${viewTabs}${isM ? monthView : `<div class="svc-daynav"><a class="btn secondary sm" href="#/veh?d=${addDays(day, -1)}" aria-label="วันก่อน">${icon('chevron-left', 'i16')}</a>
             <input class="input" type="date" id="veh-day" value="${esc(day)}" aria-label="เลือกวันที่"><a class="btn secondary sm" href="#/veh?d=${addDays(day, 1)}" aria-label="วันถัดไป">${icon('chevron-right', 'i16')}</a>
             ${day !== td ? '<a class="btn ghost sm" href="#/veh">วันนี้</a>' : ''}<b class="svc-dayname">${esc(thLong(day))}${day === td ? ' (วันนี้)' : ''}</b></div>
-          ${timeline}</div></div>
-        <div class="card"><div class="card-head"><h3>การใช้รถที่กำลังจะถึง</h3></div><div class="card-body svc-ups">${upHtml}</div></div></div>
+          ${timeline}`}</div></div>
+        <div class="dg-col">${donutCard}<div class="card"><div class="card-head"><h3>การใช้รถที่กำลังจะถึง</h3></div><div class="card-body svc-ups">${upHtml}</div></div></div></div>
       <div class="card"><div class="card-head"><h3>${icon('car')} รถของโรงเรียน</h3>${admin() ? `<a class="small" href="#/veh/admin">ตั้งค่ารถ →</a>` : ''}</div><div class="card-body"><div class="veh-cars">${carCards || UI.empty('ยังไม่มีรถ', 'car')}</div></div></div>`);
     const di = document.querySelector('#veh-day'); if (di) di.addEventListener('change', () => { if (di.value) location.hash = '#/veh?d=' + di.value; });
   }

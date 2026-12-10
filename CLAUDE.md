@@ -88,7 +88,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210d` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210e` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
@@ -446,3 +446,28 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
   from 60 days ago on, drafts (no date) and every request still open (pending_*, approved, returned, needs_revision), whatever its date
   (`or(starts_at.gte…,starts_at.is.null,status.in.(…))`, indexed columns, ≤ 300 rows); an older request opened by link is read alone (`Veh.one(id)`).
   Lists say "เที่ยวรถ 60 วันล่าสุด และคำขอที่ยังไม่ปิดงาน". The filter was checked against the live API (parses; anon refused). Headless 375 / 768 / 1280 OK.
+
+## Round 13 (10 Dec 2026, ?v=20261210e): จัดการระบบ (service switches + maintenance), monthly views + donuts, two fixes
+
+- Owner (7 items + 6 screenshots). **Migration `20261210140000_tk_switches_fixes.sql` (applied as tk_switches_fixes; rolled-back tests 10 / 10 PASS):**
+  - `private.tk_switch` (one row: repair / svc / veh = accepting new requests, maintenance, note ≤ 300, by_name, updated_at; RLS on, no policies).
+    `tk_status()` (authenticated; returns the switches + `admin` = repair admin) and `tk_set_status(p)` (repair admin only, 42501 otherwise).
+    Trigger `private.tk_gate` BEFORE INSERT OR UPDATE OF status on repair_requests / svc_bookings / veh_requests: a NEW request (insert, or draft /
+    needs_revision being sent) is refused while its service is off or maintenance is on — **TK-ONE (repair) admins pass, so they can test**.
+    Requests already in the flow keep moving (approvals etc. are not blocked).
+  - **Fix (owner's screenshot "อัปโหลดรูปไม่สำเร็จ: new row violates row-level security policy" when approving):** `private.repair_upload_ok` still refused the
+    approve signature (`sign-ok-*`) on one's OWN request although round 5 lets a repair admin approve their own — now allowed for repair admins.
+  - **Fix ("column reference e is ambiguous" on ตั้งค่ารถ → บันทึก):** `veh_admin_roles` loop variable renamed `v_el` (it clashed with the alias `e`).
+- **Site:** sidebar ระบบ → **จัดการระบบ** (`#/sys`, repair admins) above ผู้ใช้และสิทธิ์: three switches (แจ้งซ่อม / จองห้องประชุม / ขอใช้รถ), the
+  maintenance switch, a note shown to users; each change asks with UI.confirm. Non-admins: a closed service's new / edit form shows "ปิดรับคำขอชั่วคราว";
+  maintenance → the sign-in-style screen "ปิดปรับปรุงระบบชั่วคราว" (retry / sign out) at boot or within ≤ 1 min (the 60 s refresh reads tk_status;
+  not while a form / dialog is open — the database refuses their send anyway); switched off → their page reloads. Admins see a yellow banner on every page.
+  **"Stop the deploy":** GitHub Pages publishes every push; there is no pause switch on our side — use maintenance mode while changing things.
+- Shared pieces in repair.js exported on `TK`: `donut(segs, big, small, foot)`, `kpiRow`, `monthGrid(ym, events, {link, text, cls, dayHref})` (Sunday first; phones show a
+  count per day, tap = day view), `thMonth`, `addMonth`, `monthRange` (= `monthDays`, ymd strings; the inventory page has its own `monthRange`), `PAL`.
+- ภาพรวมงานซ่อม: building bars sorted most → least (ties by the form's order); donut card has KPI counters (all jobs full width + each type); donut centred on phones.
+- ภาพรวมห้องประชุม / คิวการใช้รถ: tabs รายวัน / รายเดือน (`?v=m&m=YYYY-MM`), month grid, and a donut card "ภาพรวมการใช้ห้อง / การใช้รถ" for the month shown
+  (bookings / trips per room / vehicle with hours; shared rides not counted) — one extra svc_calendar / veh_calendar call per page (≤ 31 days).
+- Home carousel slide 1 has a third button **ขอใช้รถ**.
+- Checked headless (fake database) at 375 / 768 / 1280: home, board, svc day + month, veh day + month, sys, maintenance screen, closed form — no JS error,
+  nothing wider than the screen; the maintenance note is escaped. **Not tried with real accounts.**
