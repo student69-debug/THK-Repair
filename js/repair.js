@@ -1568,8 +1568,8 @@
     if (onHome && dashKey() !== dashBefore) return render();
     // the portal's "today" room list is re-read by home() itself (at most once a minute)
     if (isHome() && window.Svc && Svc.loaded) { Svc.loadList().then(() => { if (isHome()) home(); }).catch(() => {}); return; }
-    // the moves / report tabs read a month on every draw: leave them alone
-    if ((tkChanged || sig() !== before) && !/tab=(moves|report)/.test(location.hash)) render();
+    // the moves / report tabs and the รายงานข้อมูล pages read their own data: leave them alone
+    if ((tkChanged || sig() !== before) && !/tab=(moves|report)|^#\/report/.test(location.hash)) render();
   }, 60000);
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
   // shared with js/svc.js (จองห้องประชุม)

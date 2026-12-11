@@ -88,7 +88,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210n` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210o` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
@@ -633,3 +633,20 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
   (from today) for maintenance. Data cached 60 s per range.
 - Checked headless (fake database) at 375 / 768 / 1280: the three report pages, the pclose and record dialogs — no JS error, nothing wider than the screen;
   `<b>` / `<i>` in made-up data shows as text. Read-only catalog check of the new functions OK. **Not tried with real accounts / real data.**
+
+## Round 21b (11 Dec 2026, ?v=20261210o): report totals made in the database
+
+- Owner: "ทำข้อรวม pivot ในฐานข้อมูลเลย" (Claude's proposal after round 21).
+- **Migration `20261211140000_tk_report_server_side.sql`** (applied as tk_report_server_side; rollback file next to it; rolled-back test 18 / 18 PASS:
+  counts equal the old functions, bad dimension / sum / limit / range / kind refused, a teacher refused (42501), anon has no execute, tk_fact not callable by users):
+  `private.tk_fact(t, from, to, scope)` = one jsonb per item (repair = request, veh = trip-day with work / we / hol from private.tk_holidays, svc = room-day with hours),
+  codes not labels; `private.tk_rep_args` = access (tk_report_ok) + kind + scope (all | proc | used) + range ≤ 731 days.
+  `tk_report_sum` (cards; veh: drivers' weekend / holiday days + dates and the holiday list; svc: rooms with hours + used dates for the free-weekday runs),
+  `tk_report_pivot(t, from, to, scope, r, c, v)` = [{r, c, v}] grouped in the database — r / c / v must be in a fixed list per report (read with ->>, no dynamic SQL),
+  `tk_report_list(t, from, to, scope, q, limit ≤ 5000, offset)` = {total, rows} newest first, q = plain text match over every value of the row (strpos, ≤ 100 chars).
+- **Migration `20261211150000_tk_report_drop_old.sql`** drops tk_report_repair / _veh / _svc (whole lists of names in one call) once the new page is live.
+- **js/report.js** rewritten: 3 calls per tab at once (sum, pivot, first page); changing a pivot select re-asks only the pivot; the data table is 25 rows a page
+  (own pager, `data-no-page`), search waits 350 ms then asks the database; CSV = up to 5,000 rows (toast when there are more); labels put on in the page (`lab()`);
+  month / weekday / day type in calendar order. The 60 s refresh in repair.js no longer redraws `#/report…`.
+- Checked headless (fake database computing the same pivot / paging) at 375 / 768 / 1280: no JS error, nothing wider than the screen, pager 1–25 → 26–50,
+  `<b>` / `<i>` in made-up data shown as text.
