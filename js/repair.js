@@ -366,15 +366,6 @@
     const busy = new Set((cal || []).filter((e) => e.room_id && new Date(e.span_from) <= now && new Date(e.span_to) > now).map((e) => e.room_id));
     const openQ = D ? (D.queue || []).length : null;
     const n = (v) => (v === null || v === undefined ? '–' : v);
-    const tile = (cls, ic, name, sub, stats, href, soon, tag) => `<${soon ? 'div' : `a href="${href}"`} class="hm-tile ${cls}${soon ? ' soon' : ''}">
-        <div class="hm-tile-h"><span class="hm-tile-ic">${icon(ic)}</span><span><b>${esc(name)}</b><small>${esc(sub)}</small></span>${soon ? '<span class="badge b-neutral">เร็ว ๆ นี้</span>' : tag ? `<span class="badge b-info">${esc(tag)}</span>` : icon('arrow-right', 'i16 hm-go')}</div>
-        ${stats.length ? `<div class="hm-tile-n">${stats.map(([v, l]) => `<div><strong>${esc(n(v))}</strong><span>${esc(l)}</span></div>`).join('')}</div>` : ''}</${soon ? 'div' : 'a'}>`;
-    const tiles = [
-      tile('t-repair', 'wrench', 'แจ้งซ่อมอาคารสถานที่', 'งานอาคารสถานที่และสาธารณูปโภค', [[openQ, 'งานกำลังซ่อม (ทั้งโรงเรียน)'], [mine.filter((x) => OPEN.includes(x.status)).length, 'คำร้องของฉันที่ยังไม่เสร็จ']], '#/board'),
-      tile('t-room', 'calendar-check', 'จองห้องประชุม', 'ห้องประชุม 4 ห้อง และบริการเสริม', svcOn ? [[cal ? cal.length : null, 'การจองวันนี้'], [cal ? rooms.filter((r) => !busy.has(r.id)).length : null, `ห้องว่างตอนนี้ (จาก ${rooms.length})`]] : [], '#/svc'),
-      Store.staff() ? tile('t-store', 'package', 'คลังพัสดุ', 'วัสดุ / อะไหล่ สำหรับงานซ่อม', [[Store.items.length, 'รายการ'], [low.length || (Store.keeper() ? 0 : null), 'ใกล้หมด / หมด']], '#/inv') : '',
-      tile('t-car', 'car-front', 'ขอใช้รถโรงเรียน', 'ไปราชการ · จองคิวรถ · ใบขออนุญาต', vehOn ? [[vehSoon.length, 'เที่ยวรถที่จะถึง (ที่ฉันเห็น)'], [Veh.list.filter((x) => x.requester_id === me() && !['done', 'rejected', 'cancelled', 'draft'].includes(x.status)).length, 'คำขอของฉันที่ยังไม่เสร็จ']] : [], '#/veh'),
-    ].join('');
     const roomsToday = !svcOn ? '<p class="muted">ยังไม่เปิดใช้</p>' : !cal ? '<p class="muted">กำลังโหลด…</p>'
       : cal.length ? cal.map((e) => `<div class="hm-row"><span class="hm-time">${esc(t0(e.starts_at))}–${esc(t0(e.ends_at))}</span><span class="grow"><b>${esc(e.title)}</b><small>${esc(e.room_name || 'สถานที่อื่น')}</small></span>${new Date(e.span_from) <= now && new Date(e.span_to) > now ? '<span class="badge b-info">กำลังใช้</span>' : ''}</div>`).join('')
       : UI.empty('วันนี้ยังไม่มีการจองห้อง', 'calendar');

@@ -88,7 +88,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210l` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210m` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
@@ -604,3 +604,5 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
 - Checked headless (fake database) at 375 / 768 / 1280: home, request detail with the head button, head dialog, search, me, bell — no JS error, nothing
   wider than the screen (the slide-in sidebar links are off-screen by design). **Not tried with a real bhead account or a real signature upload.**
   Testing note: `history.replaceState` with a relative `#/…` URL throws under the harness's `<base href>` — use `location.href.split('#')[0] + '#/…'`.
+- **Round 20b (?v=20261210m, owner: "ลบส่วนการ์ดบริการที่ไม่ใช้ออกเลย"):** the unused "บริการ" tile code (`tile` / `tiles` in home()) and its CSS
+  (`.hm-tile*`, `.hm-tiles`, plus the old `.hm-hero` / `.hm-acts` / `.hm-btn` / `.hm-date` from round 9) are deleted from repair.js, repair.css, theme.css.

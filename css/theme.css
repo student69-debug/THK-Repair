@@ -141,9 +141,6 @@ a:hover{color:var(--navy-600)}
 .notice{border-radius:14px}
 
 /* ---------- home + service pages ---------- */
-.hm-tile{border-radius:20px;border-color:var(--line);box-shadow:var(--shadow-1)}
-.hm-tile-ic{border-radius:14px}
-.hm-tile-n div{border-radius:14px;background:#F6F7FC}
 .hm-sec{color:var(--navy-900);font-weight:700}
 .svc-st{border-radius:20px}
 
@@ -205,7 +202,6 @@ a:hover{color:var(--navy-600)}
 .topbar .home-btn.on{background:var(--grad-navy);color:#fff;border-color:transparent;box-shadow:0 6px 14px rgba(11,58,66,.25)}
 .topbar .home-btn svg{width:20px;height:20px}
 .cr-dot.on{background:var(--aqua)}
-.hm-tile.t-car{--tc:#1F7A87}
 
 /* ---------- ภาพรวมงานซ่อม in the mood of ภาพรวมห้องประชุม ---------- */
 .rp-sts{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
