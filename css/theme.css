@@ -295,3 +295,49 @@ a:hover{color:var(--navy-600)}
 .svc-st.teal{--sc:#0B3A42;background:linear-gradient(135deg,#E2F5F5,#B5E3E5)}
 .svc-st.red{--sc:#7F1D1D;background:linear-gradient(135deg,#FFE9E9,#FCCACA)}
 a.svc-st:hover{color:var(--sc);box-shadow:0 10px 22px rgba(11,58,66,.12)}
+
+/* ---------- Round 20 (11 Dec 2026): home like the owner's phone picture — greeting, new-notice card, "แอปของฉัน" icon grid,
+   5-item phone bar with a big round centre menu button; the aqua / teal tone stays ---------- */
+.hm-hi{margin:2px 2px 14px}
+.hm-hi p{margin:0;color:var(--ink-600);font-size:15px}
+.hm-hi h2{margin:2px 0;font:700 28px/1.2 var(--font-display);color:var(--navy-900);overflow-wrap:anywhere}
+.hm-hi .muted{font-size:13px}
+.hm-notif{width:100%;display:flex;align-items:center;gap:14px;justify-content:space-between;border:0;cursor:pointer;text-align:left;font:inherit;
+  padding:18px 20px;border-radius:22px;color:var(--aqua-ink,#0B3A42);background:linear-gradient(135deg,#85CED1 0%,#B9E4E6 55%,#E3F4F4 100%);box-shadow:0 10px 24px rgba(77,170,176,.25)}
+.hm-notif b{display:block;font:700 18px/1.3 var(--font-display)}
+.hm-notif small{display:block;font-size:13px;opacity:.8}
+.hm-notif-ic{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:#fff;color:var(--navy-800);box-shadow:0 6px 14px rgba(11,58,66,.15)}
+.hm-notif:focus-visible{outline:3px solid var(--navy-500);outline-offset:2px}
+.hm-apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:14px 10px;margin-bottom:18px}
+.hm-app{display:flex;flex-direction:column;align-items:center;gap:8px;text-decoration:none;color:var(--ink-800);font-size:13px;text-align:center;line-height:1.3;min-width:0}
+.hm-app>span:last-child{overflow-wrap:anywhere}
+.hm-app-ic{position:relative;width:64px;height:64px;border-radius:20px;display:grid;place-items:center;background:#fff;border:1px solid var(--line);box-shadow:var(--shadow-1);color:var(--tc,#1F7A87);transition:transform .15s}
+.hm-app-ic svg{width:28px;height:28px}
+.hm-app:hover .hm-app-ic{transform:translateY(-2px)}
+.hm-app-ic em{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#DC2626;color:#fff;font:700 11px/20px var(--font-display);font-style:normal;border:2px solid #fff}
+.hm-app.a1{--tc:#E8590C}.hm-app.a2{--tc:#1F7A87}.hm-app.a3{--tc:#2563EB}.hm-app.a4{--tc:#0D9488}.hm-app.a5{--tc:#7C3AED}.hm-app.a6{--tc:#C2410C}.hm-app.a7{--tc:#0891B2}.hm-app.a8{--tc:#BE185D}
+@media (max-width:640px){
+  .hm-hi h2{font-size:24px}
+  .hm-apps{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 6px}
+  .hm-app{font-size:12px}
+  .hm-app-ic{width:56px;height:56px;border-radius:18px}.hm-app-ic svg{width:24px;height:24px}
+}
+/* profile page */
+.me-card{display:flex;align-items:center;gap:14px}
+.me-card h2{margin:0;font:700 20px var(--font-display);overflow-wrap:anywhere}.me-card p{margin:2px 0 0;overflow-wrap:anywhere}.me-card .grow{min-width:0;flex:1}
+.me-av{flex:none;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--aqua,#85CED1);color:var(--aqua-ink,#0B3A42);font:700 24px var(--font-display)}
+.me-acts{display:flex;gap:10px;flex-wrap:wrap}
+@media (max-width:640px){.me-acts .btn{flex:1 1 100%;height:44px;justify-content:center}}
+/* phone bar: 5 items, the middle one a raised round menu button; the bell keeps its red count */
+@media (max-width:820px){
+  .bnav{width:min(440px,calc(100vw - 16px));padding:6px 8px;border-radius:26px;overflow:visible}
+  .bnav a,.bnav button{border-radius:18px;font-size:11px}
+  .bnav .on{background:transparent!important;box-shadow:none!important;color:var(--navy-800);position:relative}
+  .bnav .on::before{content:"";position:absolute;top:-6px;left:28%;right:28%;height:3px;border-radius:0 0 3px 3px;background:#C70E14}
+  .bnav .bn-menu{flex:0 0 64px;height:64px;margin-top:-26px;border-radius:50%;background:linear-gradient(135deg,#85CED1 0%,#4FB0B8 100%);color:var(--aqua-ink,#0B3A42);box-shadow:0 10px 22px rgba(77,170,176,.45);border:4px solid #fff;font-size:10px}
+  .bnav .bn-menu svg{width:22px;height:22px}
+  .bn-ic{position:relative;display:inline-flex}
+  .bn-n{position:absolute;top:-6px;right:-10px;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:#DC2626;color:#fff;font:700 10px/18px var(--font-display);font-style:normal}
+  .bn-n:empty{display:none}
+  .content{padding-bottom:110px}
+}

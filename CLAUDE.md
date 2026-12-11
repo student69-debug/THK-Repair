@@ -88,7 +88,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210k` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210l` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
@@ -573,3 +573,34 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
   Migration `20261211090000_veh_deputy_executive.sql` (applied as veh_deputy_executive): exception like ปค.03 / sv_room_checks — an executive may
   UPDATE veh_requests and DELETE veh_holds only while holding the veh `deputy` role (veh_action still checks the step; no direct write grants).
   Rolled-back test 7 / 7 PASS (refused before the role; allowed with it; veh_holds insert and other tables still refused; not a veh admin). No site change.
+
+## Round 20 (11 Dec 2026, ?v=20261210l): building-head signature for จัดซื้อ-จ้าง, phone-style home, vehicle notes lower
+
+- Owner: "เมื่อไม่สามารถซ่อมได้ ต้องมีการจัดซื้อ-จ้าง หรือซื้ออะไหล่ อยากให้มีการเซ็นชื่ออิเล็กทรอนิกส์ของหัวหน้าอาคาร/งาน ด้วย หากไม่มีการจัดซื้อจ้างไม่ต้องผ่านหัวหน้าอาคาร"
+  · "ปรับหน้า ui/ux ให้เหมือนรูปที่แนบ ให้คงสีโทนเดิมไว้" (a phone home screen) · "เอกสารขอใช้รถ เลื่อนบรรทัดหมายเหตุ 2 ข้อลงมาอีก".
+- **Database** (`db/migrations/20261211100000_repair_proc_head_sign.sql`, applied as repair_proc_head_sign; rolled-back test 18 / 18 PASS):
+  new repair role **`bhead`** (หัวหน้าอาคาร/งาน; tick it on ผู้ใช้และสิทธิ์); columns proc_head_by / _name / _at / _sign (`<id>/sign-head-*`) / _ok / _note.
+  `private.repair_name_key` (strips "(…)", title, spaces), `private.repair_bheads(head)` = bhead accounts whose name matches the request's
+  หัวหน้าอาคาร/งาน, else every bhead (e.g. "ส่วนกลาง"), `private.repair_head_can(head)` (+ repair admin at aal2). repair_action: `wait` (→ จัดซื้อ-จ้าง)
+  clears the head's decision and pushes "รอหัวหน้าอาคาร/งานลงนามจัดซื้อ-จ้าง" to those heads (admins when none); new action **`proc_head`** {ok, note, sign}:
+  signature required, reason ≥ 3 when refusing; ok → stays จัดซื้อ-จ้าง and `done` becomes possible; refuse → back to in_progress (internal repair);
+  requester, technician and approvers are told. `done` from จัดซื้อ-จ้าง is refused until proc_head_ok. A bhead may read the requests waiting on them
+  (read policy) and upload only their `sign-head` file. Also fixed: an approver could not upload after photos / the done signature in จัดซื้อ-จ้าง.
+  **Jobs already in จัดซื้อ-จ้าง on 11 Dec now need the head's signature before บันทึกผล.** Head names must match the HEADS list (else every head may sign).
+- **Site:** `canHead(x)` (admin, or bhead whose name key = the request's head, or a bhead with no other repair role — the DB decides), bell / home waits,
+  detail "หัวหน้าอาคาร/งาน" line (รอลงนาม / เห็นชอบ / ไม่เห็นชอบ + name, time, note) and the signature picture, button "ลงนาม (หัวหน้าอาคาร/งาน)" → dialog
+  (เห็นชอบ / ไม่เห็นชอบ, note, signature pad) → upload `sign-head` → `proc_head`; "บันทึกผล (จัดซื้อ-จ้างเสร็จ)" only after เห็นชอบ; print: the head's
+  signature on the หัวหน้าอาคาร/งาน line when เห็นชอบ. `Store.staff()` ignores `bhead` (a head alone gets no repair / store staff menus). Roles page column หัวหน้าอาคาร/งาน.
+- **Home (`home()`):** greeting by Bangkok time (สวัสดีตอนเช้า / บ่าย / เย็น) + big name + date; aqua card "แจ้งเตือนใหม่ n รายการ · กดเพื่อดูรายการใหม่"
+  (n = the bell count, filled by `bell()` into `.hm-notif-n`; tap = open the bell); "แอปของฉัน" grid of white rounded icon tiles (4 per row on phones; red
+  count badges on รออนุมัติ / งานของช่าง / คลังพัสดุ; role-based tiles); then push slot, carousel (without the old greeting slide), waiting list, rooms
+  today, my latest. The "บริการ" tiles section is gone (the app grid replaces it; `tiles` is still computed but unused).
+- **Phone bar (`#bnav`, ≤ 820 px):** หน้าแรก · ค้นหา · round raised **เมนู** (opens the sidebar) · แจ้งเตือน (bell, red count `.bn-n`) · ฉัน; active item = dark
+  text + red bar above. New pages: **`#/search`** (`searchPage`: over the lists already loaded — repair, bookings, vehicle trips; ≥ 2 letters, 60 rows,
+  no new request) and **`#/me`** (`mePage`: name, email, roles in Thai incl. room / vehicle roles, push slot, MFA state from listFactors, Student Life
+  link, sign out). The top-bar home button stays.
+- **Vehicle print:** css/repair.css `@media print{.rq2.vq{display:flex;flex-direction:column;min-height:268mm}.rq2.vq .foot{margin-top:auto}}` = the two
+  หมายเหตุ lines sit at the bottom of the A4 page (still 1 page).
+- Checked headless (fake database) at 375 / 768 / 1280: home, request detail with the head button, head dialog, search, me, bell — no JS error, nothing
+  wider than the screen (the slide-in sidebar links are off-screen by design). **Not tried with a real bhead account or a real signature upload.**
+  Testing note: `history.replaceState` with a relative `#/…` URL throws under the harness's `<base href>` — use `location.href.split('#')[0] + '#/…'`.

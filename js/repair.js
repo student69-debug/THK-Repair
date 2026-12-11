@@ -22,7 +22,8 @@
     // THK-Repair admins are its own (repair_roles 'admin'), apart from Student Life admins (owner, 8 Dec 2026); an admin counts as every role
     isAdmin() { return this.roles.has('admin'); },
     has(r) { return this.isAdmin() || this.roles.has(r); },
-    staff() { return this.roles.size > 0; },
+    // หัวหน้าอาคาร/งาน (bhead) only signs จัดซื้อ-จ้าง: not staff of the repair / store pages
+    staff() { return [...this.roles].some((r) => r !== 'bhead'); },
     keeper() { return this.has('storekeeper') || this.has('admin'); },
     /* คลังพัสดุ (phase 2): items are small (≤ 3,000 rows), moves are read per item / job / month only */
     async loadItems() {
@@ -141,7 +142,7 @@
   // a <select> of a list; a saved value that is no longer in the list stays as its own option so nothing is lost
   const opts = (list, cur) => `<option value="">— เลือก —</option>${(cur && !list.includes(cur) ? [cur, ...list] : list).map((o) => `<option value="${esc(o)}" ${o === cur ? 'selected' : ''}>${esc(o)}</option>`).join('')}`;
   const RES = { fixed: 'ซ่อมเสร็จใช้งานได้', partial: 'ซ่อมได้บางส่วน', not_fixed: 'ซ่อมไม่ได้' };
-  const ACT = { draft: 'บันทึกร่าง', submit: 'ส่งคำร้อง', approve: 'อนุมัติ', reject: 'ไม่อนุมัติ', assign: 'มอบหมายช่าง', start: 'เริ่มดำเนินการ', wait: 'ส่งจัดซื้อ-จ้าง (ช่างภายในซ่อมไม่ได้)', resume: 'กลับมาซ่อมต่อ', done: 'บันทึกผลการซ่อม', cancel: 'ยกเลิก' };
+  const ACT = { draft: 'บันทึกร่าง', submit: 'ส่งคำร้อง', approve: 'อนุมัติ', reject: 'ไม่อนุมัติ', assign: 'มอบหมายช่าง', start: 'เริ่มดำเนินการ', wait: 'ส่งจัดซื้อ-จ้าง (ช่างภายในซ่อมไม่ได้)', resume: 'กลับมาซ่อมต่อ', proc_head_ok: 'หัวหน้าอาคาร/งาน เห็นชอบจัดซื้อ-จ้าง', proc_head_no: 'หัวหน้าอาคาร/งาน ไม่เห็นชอบจัดซื้อ-จ้าง', done: 'บันทึกผลการซ่อม', cancel: 'ยกเลิก' };
   const badge = (s) => `<span class="badge ${(ST[s] || ['', 'b-neutral'])[1]}">${esc((ST[s] || [s])[0])}</span>`;
   const catText = (c) => (CAT[c] || [c])[0];
   const me = () => (Store.profile ? Store.profile.id : '');
@@ -153,9 +154,13 @@
   const canApprove = (x) => x.status === 'pending_approval' && Store.has('approver') && (x.requester_id !== me() || Store.isAdmin());
   // จัดซื้อ-จ้าง: the assigned technician could not fix it in-house; approvers / admins may move it too
   const procOk = (x) => x.assign_to === me() || Store.has('approver');
-  const waitsOnMe = (x) => canApprove(x)
+  // หัวหน้าอาคาร/งาน signs a จัดซื้อ-จ้าง (owner, 11 Dec 2026); the database decides (repair_head_can: the head named on the request, or any head when none matches)
+  const nameKey = (v) => String(v || '').replace(/\(.*$/, '').replace(/^\s*(ว่าที่\s*ร\.?\s*ต\.?\s*(หญิง)?\s*|ดร\.\s*|นางสาว|นาง|นาย|น\.ส\.)/, '').replace(/[\s​]+/g, '');
+  const canHead = (x) => x.status === 'waiting_procurement' && !x.proc_head_at && (Store.isAdmin() || (Store.roles.has('bhead')
+    && (nameKey(Store.profile && Store.profile.name) === nameKey(x.building_head) || !['approver', 'technician', 'storekeeper'].some((r) => Store.roles.has(r)))));
+  const waitsOnMe = (x) => canApprove(x) || canHead(x)
     || (x.status === 'approved' && (Store.has('approver') || Store.has('admin')))
-    || (['assigned', 'in_progress'].includes(x.status) && x.assign_to === me()) || (x.status === 'waiting_procurement' && procOk(x));
+    || (['assigned', 'in_progress'].includes(x.status) && x.assign_to === me()) || (x.status === 'waiting_procurement' && x.proc_head_ok === true && procOk(x));
 
   /* ---- shell ---- */
   const $ = (s, r = document) => r.querySelector(s);
@@ -185,10 +190,10 @@
     const bn = $('#bnav');
     if (bn) {
       const on = (re) => (re.test(route) ? ' class="on" aria-current="page"' : '');
-      // no home here any more (it is the round button in the top bar); ขอใช้รถ takes its place (owner, 10 Dec 2026)
-      bn.innerHTML = `<a href="#/board"${on(/^(board|new|mine|approve|work|all|r\/|edit\/)/)}>${icon('wrench')}<span>แจ้งซ่อม</span></a>`
-        + `<a href="#/svc"${on(/^svc/)}>${icon('calendar-check')}<span>ห้องประชุม</span></a><a href="#/veh"${on(/^veh/)}>${icon('car-front')}<span>ขอใช้รถ</span></a>`
-        + `<button type="button" data-action="toggle-nav">${icon('menu')}<span>เมนู</span></button>`;
+      // like the owner's phone picture (11 Dec 2026): หน้าแรก · ค้นหา · big round เมนู · แจ้งเตือน · ฉัน; the services sit in "แอปของฉัน" on the home page
+      bn.innerHTML = `<a href="#/"${on(/^(\?|$)/)}>${icon('house')}<span>หน้าแรก</span></a><a href="#/search"${on(/^search/)}>${icon('search')}<span>ค้นหา</span></a>`
+        + `<button type="button" class="bn-menu" data-action="toggle-nav" aria-label="เมนู">${icon('layout-grid')}<span>เมนู</span></button>`
+        + `<button type="button" data-action="bell"><span class="bn-ic">${icon('bell')}<em class="bn-n"></em></span><span>แจ้งเตือน</span></button><a href="#/me"${on(/^me/)}>${icon('user-round')}<span>ฉัน</span></a>`;
     }
   }
   function setPage(title, html) {
@@ -392,13 +397,31 @@
         <div class="cr-nums">${num(vehOn ? vehWait.length : null, 'รอคุณดำเนินการ')}${num(vehOn ? vehSoon.length : null, 'เที่ยวรถที่จะถึง')}</div>
         <div class="cr-acts"><a class="btn" href="#/veh/new">${icon('car-front')}ขอใช้รถ</a><a class="btn out" href="#/veh">${icon('calendar-days')}คิวการใช้รถ</a></div>`],
     ];
-    setPage('TK-ONE SERVICE', `${carousel('hm-cr', slides)}
+    // top of the home page like the owner's phone picture (11 Dec 2026): greeting · new-notice card · "แอปของฉัน" icon grid
+    const hr = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: 'numeric', hour12: false }).format(now);
+    const hello = hr < 12 ? 'สวัสดีตอนเช้า' : hr < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น';
+    const app = (c, ic, label, href, n0) => `<a class="hm-app ${c}" href="${href}"><span class="hm-app-ic">${icon(ic)}${n0 ? `<em>${n0 > 99 ? '99+' : n0}</em>` : ''}</span><span>${esc(label)}</span></a>`;
+    const apps = [
+      app('a1', 'square-pen', 'แจ้งซ่อม', '#/new'),
+      app('a2', 'layout-dashboard', 'ภาพรวมงานซ่อม', '#/board'),
+      app('a3', 'calendar-plus', 'จองห้องประชุม', '#/svc/new'),
+      app('a4', 'calendar-days', 'ตารางห้องประชุม', '#/svc'),
+      app('a5', 'car-front', 'ขอใช้รถ', '#/veh/new'),
+      app('a6', 'bus', 'คิวการใช้รถ', '#/veh'),
+      app('a7', 'list', 'คำร้องแจ้งซ่อมของฉัน', '#/mine'),
+      Store.has('approver') ? app('a8', 'stamp', 'รออนุมัติ', '#/approve', L.filter(canApprove).length) : '',
+      Store.has('technician') ? app('a2', 'hammer', 'งานของช่าง', '#/work', L.filter((x) => x.assign_to === me() && ['assigned', 'in_progress'].includes(x.status)).length) : '',
+      Store.staff() ? app('a4', 'package', 'คลังพัสดุ', '#/inv', low.length) : '',
+      Store.isAdmin() ? app('a8', 'sliders-horizontal', 'จัดการระบบ', '#/sys') : '',
+    ].join('');
+    setPage('TK-ONE SERVICE', `<section class="hm-hi"><p>${esc(hello)}</p><h2>${esc(Store.profile.name || Store.profile.email || '')}</h2><p class="muted">${esc(hi)}</p></section>
+      <button type="button" class="hm-notif" data-action="bell"><span><b>แจ้งเตือนใหม่ <span class="hm-notif-n">0</span> รายการ</b><small>กดเพื่อดูรายการใหม่</small></span><span class="hm-notif-ic">${icon('bell')}</span></button>
+      <h3 class="hm-sec">แอปของฉัน</h3><div class="hm-apps">${apps}</div>
       ${window.Push ? Push.slot() : ''}
+      ${carousel('hm-cr', slides.slice(1))}
       <div class="card hm-wait"><div class="card-head"><h3>${icon('bell-ring')} รอคุณดำเนินการ${waits.length ? ` <span class="badge b-danger">${waits.length}</span>` : ''}</h3></div><div class="card-body">
         ${waits.length ? waits.slice(0, 12).map((w) => `<a class="hm-row" href="${esc(w.href)}"><span class="hm-mod">${icon(w.ic, 'i16')}${esc(w.mod)}</span><span class="grow">${esc(w.text)}</span><span class="badge b-warning">${esc(w.st)}</span></a>`).join('')
           + (waits.length > 12 ? `<p class="muted small">และอีก ${waits.length - 12} รายการ (ดูในกระดิ่ง)</p>` : '') : `<div class="hm-ok">${icon('circle-check')} ไม่มีงานที่รอคุณ</div>`}</div></div>
-      <h3 class="hm-sec">บริการ</h3>
-      <div class="hm-tiles">${tiles}</div>
       <div class="hm-two"><div class="card"><div class="card-head"><h3>${icon('calendar-days')} ห้องประชุมวันนี้</h3><a class="small" href="#/svc">ดูตารางห้อง →</a></div><div class="card-body">${roomsToday}</div></div>
         <div class="card"><div class="card-head"><h3>${icon('history')} คำร้องแจ้งซ่อมล่าสุดของฉัน</h3><a class="small" href="#/mine">ทั้งหมด →</a></div><div class="card-body">${myRepairs}</div></div></div>`);
     bindCarousel('hm-cr');
@@ -575,7 +598,8 @@
     if (x.assign_to === me() && x.status === 'in_progress') btns.push(b('done', 'บันทึกผลการซ่อม', 'primary', 'circle-check'));
     // ช่างภายในซ่อมไม่ได้ → จัดซื้อ-จ้าง → (ของมา / ผู้รับจ้างเสร็จ) กลับมาซ่อมต่อ หรือบันทึกผล
     if (['assigned', 'in_progress'].includes(x.status) && procOk(x)) btns.push(b('wait', 'ซ่อมไม่ได้ · ส่งจัดซื้อ-จ้าง', 'ghost', 'shopping-cart'));
-    if (x.status === 'waiting_procurement' && procOk(x)) btns.push(b('resume', 'กลับมาซ่อมต่อ', 'secondary', 'play'), b('done', 'บันทึกผล (จัดซื้อ-จ้างเสร็จ)', 'primary', 'circle-check'));
+    if (canHead(x)) btns.push(b('head', 'ลงนาม (หัวหน้าอาคาร/งาน)', 'primary', 'signature'));
+    if (x.status === 'waiting_procurement' && procOk(x)) btns.push(b('resume', 'กลับมาซ่อมต่อ', 'secondary', 'play'), ...(x.proc_head_ok === true ? [b('done', 'บันทึกผล (จัดซื้อ-จ้างเสร็จ)', 'primary', 'circle-check')] : []));
     if ((x.requester_id === me() && ['draft', 'pending_approval'].includes(x.status)) || (Store.has('admin') && !['completed', 'cancelled'].includes(x.status))) btns.push(b('cancel', 'ยกเลิกคำร้อง', 'ghost', 'ban'));
     if (x.status !== 'draft') btns.push(b('print', 'พิมพ์ / PDF', 'secondary', 'printer'));
     const jobInv = Store.staff() && !['draft', 'pending_approval', 'rejected', 'cancelled'].includes(x.status);
@@ -589,13 +613,15 @@
         ${kv('ผลอนุมัติ', x.approve_at ? `${esc(x.status === 'rejected' ? 'ไม่อนุมัติ' : 'อนุมัติ')} โดย ${esc(x.approve_name)} · ${fmtDate(x.approve_at, true)}${x.approve_note ? '<br>' + esc(x.approve_note) : ''}` : '')}
         ${kv('ช่างผู้รับผิดชอบ', x.assign_name ? esc(x.assign_name) + ` <span class="muted small">(มอบหมายโดย ${esc(x.assign_by_name || '')})</span>` : '')}
         ${kv('จัดซื้อ-จ้าง', esc(x.wait_note || ''))}
+        ${x.status === 'waiting_procurement' && !x.proc_head_at ? kv('หัวหน้าอาคาร/งาน', `<span class="badge b-warning">รอลงนามเห็นชอบ</span> ${esc(x.building_head || '')}<div class="muted small">บันทึกผลได้หลังหัวหน้าอาคาร/งานเห็นชอบ</div>`) : ''}
+        ${x.proc_head_at ? kv('หัวหน้าอาคาร/งาน', `${x.proc_head_ok ? '<span class="badge b-success">เห็นชอบจัดซื้อ-จ้าง</span>' : '<span class="badge b-danger">ไม่เห็นชอบ</span>'} ${esc(x.proc_head_name || '')} · ${fmtDate(x.proc_head_at, true)}${x.proc_head_note ? '<br>' + esc(x.proc_head_note) : ''}`) : ''}
         ${kv('การดำเนินงาน', esc(x.work_note || ''))}${kv('ผลการซ่อม', esc(RES[x.result] || ''))}
         ${kv('วัสดุที่ใช้', (x.materials || []).map((m) => esc(`${m.name} ${m.qty} ${m.unit}${Number(m.cost) ? ' · ' + Number(m.cost).toLocaleString('th-TH') + ' บาท' : ''}`)).join('<br>'))}
         ${kv('ค่าใช้จ่ายจริง', x.cost != null ? Number(x.cost).toLocaleString('th-TH') + ' บาท' : '')}${kv('ยกเลิก', esc(x.status === 'cancelled' ? x.cancel_note || 'ผู้แจ้งยกเลิกเอง' : ''))}
       </div>
       ${(x.photos || []).length ? `<h4>รูปก่อนซ่อม</h4><div class="rp-photos">${x.photos.map((p) => pic(p)).join('')}</div>` : ''}
       ${(x.after_photos || []).length ? `<h4>รูปหลังซ่อม</h4><div class="rp-photos">${x.after_photos.map((p) => pic(p)).join('')}</div>` : ''}
-      <div class="rp-photos" style="margin-top:12px;gap:24px">${signImg(x.requester_sign, 'ผู้ขอรับบริการ')}${signImg(x.approve_sign, 'ผู้อนุมัติ')}${signImg(x.done_sign, 'ผู้ปฏิบัติงาน')}</div>
+      <div class="rp-photos" style="margin-top:12px;gap:24px">${signImg(x.requester_sign, 'ผู้ขอรับบริการ')}${signImg(x.approve_sign, 'ผู้อนุมัติ')}${signImg(x.proc_head_sign, 'หัวหน้าอาคาร/งาน')}${signImg(x.done_sign, 'ผู้ปฏิบัติงาน')}</div>
       </div></div>
       ${jobInv ? `<div class="card" id="job-inv"><div class="card-head"><h3>${icon('package')} พัสดุที่เบิกใช้ในงานนี้</h3></div><div class="card-body muted">กำลังโหลด…</div></div>` : ''}
       <div class="card"><div class="card-head"><h3>${icon('history')} ประวัติการดำเนินการ</h3></div><div class="card-body"><ul class="rp-log">
@@ -622,6 +648,22 @@
             <div class="field full"><label>ประเภท <span class="req">*</span></label><select class="select" name="kind" required><option value="">— เลือก —</option><option>จัดซื้อวัสดุ / อะไหล่</option><option>จัดจ้างช่างภายนอก</option><option>จัดซื้อและจัดจ้าง</option></select></div>
             <div class="field full"><label>เหตุผลที่ซ่อมเองไม่ได้ และรายการที่ต้องจัดซื้อ-จ้าง <span class="req">*</span></label><textarea class="input" name="note" rows="3" maxlength="900" required minlength="3" placeholder="เช่น คอมเพรสเซอร์เสีย ต้องซื้อใหม่ 1 ตัว"></textarea></div>`,
           onSubmit: async (v) => { await Store.act(x.id, 'wait', { note: `${v.kind}: ${v.note}` }); await after('ส่งจัดซื้อ-จ้างแล้ว'); } });
+        return;
+      }
+      if (a === 'head') {
+        const d = UI.dialog({ title: 'หัวหน้าอาคาร/งาน · ' + x.doc_no, submitLabel: 'ลงนาม', submitClass: 'primary',
+          body: `<div class="notice info">ช่างภายในซ่อมไม่ได้ ต้องจัดซื้อ-จ้าง: ${esc(x.wait_note || '')}</div><div class="muted">${esc(catText(x.category))} · ${esc(x.item)}</div>
+            <div class="field full"><label>ความเห็น <span class="req">*</span></label><div class="chips"><label class="chip"><input type="radio" name="ok" value="1" required checked> เห็นชอบจัดซื้อ-จ้าง</label><label class="chip"><input type="radio" name="ok" value="0"> ไม่เห็นชอบ (กลับไปซ่อมต่อ)</label></div></div>
+            <div class="field full"><label>หมายเหตุ (ต้องใส่เมื่อไม่เห็นชอบ)</label><textarea class="input" name="note" rows="2" maxlength="1000"></textarea></div>${signField('หัวหน้าอาคาร/งาน')}`,
+          onSubmit: async (v) => {
+            const ok = v.ok === '1';
+            if (!ok && String(v.note || '').trim().length < 3) throw new Error('ใส่เหตุผลที่ไม่เห็นชอบ');
+            if (pad.empty()) throw new Error('ลงลายมือชื่อก่อน');
+            const sign = await Store.upload(x.id, 'sign-head', await pad.blob());
+            await Store.act(x.id, 'proc_head', { ok, note: v.note || '', sign });
+            return after(ok ? 'ลงนามเห็นชอบจัดซื้อ-จ้างแล้ว' : 'บันทึกไม่เห็นชอบแล้ว งานกลับไปซ่อมต่อ');
+          } });
+        const pad = signPad(d.form);
         return;
       }
       if (a === 'reject') {
@@ -718,7 +760,7 @@
       <div class="two">
         <div class="sg">ลงชื่อ <span class="sl">${signAt(x.requester_sign)}</span> ผู้ขอรับบริการ<div>(${dot(x.requester_name, '180px')})</div>
           <div class="tiny">${dr ? 'DR : ' + esc(dr) : ''}</div></div>
-        <div class="sg">ลงชื่อ <span class="sl"></span> หัวหน้าอาคาร/งาน<div>(${dot(x.building_head, '180px')})</div></div>
+        <div class="sg">ลงชื่อ <span class="sl">${x.proc_head_ok ? signAt(x.proc_head_sign) : ''}</span> หัวหน้าอาคาร/งาน<div>(${dot(x.building_head, '180px')})</div></div>
       </div>
       <p class="sec2">รายงานผลการดำเนินการแจ้งซ่อมงานอาคารสถานที่ และงานสาธารณูปโภค</p>
       <p>${dot(report, '100%', 'keep')}</p>
@@ -1077,7 +1119,7 @@
       sb.from('repair_roles').select('user_id,role')]);
     if (error) return UI.toast(error.message, 'error');
     const has = (u, r) => (rr || []).some((x) => x.user_id === u && x.role === r);
-    const R = [['approver', 'ผู้อนุมัติ'], ['technician', 'ช่าง'], ['storekeeper', 'เจ้าหน้าที่พัสดุ'], ['admin', 'ผู้ดูแลระบบแจ้งซ่อม']];
+    const R = [['approver', 'ผู้อนุมัติ'], ['technician', 'ช่าง'], ['storekeeper', 'เจ้าหน้าที่พัสดุ'], ['bhead', 'หัวหน้าอาคาร/งาน'], ['admin', 'ผู้ดูแลระบบแจ้งซ่อม']];
     setPage('ผู้ใช้และสิทธิ์', `<div class="card"><div class="card-body"><div class="notice info">${icon('info', 'i16')} บัญชีเดียวกับ Student Life · ทุกคนแจ้งซ่อมได้ · ติ๊กบทบาทเพิ่มแล้วกดบันทึกในแถวนั้น · ผู้ดูแลระบบแจ้งซ่อมแยกจากผู้ดูแล Student Life และทำได้ทุกบทบาท · ต้องมีผู้ดูแลอย่างน้อย 1 คน</div>
       <div class="toolbar"><div class="field grow"><label>ค้นหา</label><input class="input" id="rf" placeholder="ชื่อ / อีเมล"></div></div>
       <div class="tbl-wrap"><table class="tbl" id="rt"><thead><tr><th>ชื่อ</th>${R.map(([, l]) => `<th>${l}</th>`).join('')}<th></th></tr></thead><tbody>
@@ -1108,6 +1150,8 @@
     const vehWait = window.Veh && Veh.loaded ? Veh.waiting() : [];
     const n = items.length + (low.length ? 1 : 0) + unread.length + svcWait.length + vehWait.length;
     btn.querySelector('.bell-n').textContent = n ? String(n) : '';
+    document.querySelectorAll('.hm-notif-n').forEach((el) => { el.textContent = String(n); });
+    document.querySelectorAll('.bn-n').forEach((el) => { el.textContent = n ? (n > 99 ? '99+' : String(n)) : ''; });
     if (window.Push) Push.badge(n);
     box.innerHTML = `<div class="bell-head">รอคุณดำเนินการ</div>${low.length ? `<a class="bell-item" href="#/inv?low=1">${icon('triangle-alert', 'i16')}<span>พัสดุใกล้หมด / หมด ${low.length} รายการ · ควรสั่งซื้อ</span></a>` : ''}
       ${items.slice(0, 30).map((x) => `<a class="bell-item" href="#/r/${esc(x.id)}">${icon('wrench', 'i16')}<span>${esc(x.doc_no || 'ร่าง')} · ${esc(ST[x.status][0])} · ${esc(x.item)}</span></a>`).join('')}
@@ -1240,6 +1284,56 @@
     });
   }
 
+  /* ค้นหา (phone bar, 11 Dec 2026): over what is already loaded (repair 500 newest, bookings / vehicle trips of 60 days + open) — no new request */
+  function searchPage(q) {
+    const s0 = q.get('q') || '';
+    setPage('ค้นหา', `<div class="card"><div class="card-body"><div class="field"><label for="sq">ค้นหาเลขที่ / รายการ / สถานที่ / ชื่อ</label>
+      <input class="input" id="sq" type="search" autocomplete="off" value="${esc(s0)}" placeholder="เช่น ELEC-2569 หรือ แอร์ อาคาร 2"></div>
+      <p class="muted small">ค้นจากคำร้องแจ้งซ่อม การจองห้องประชุม และคำขอใช้รถที่คุณเห็นได้</p><div id="sr"></div></div></div>`);
+    const box = $('#sr'), inp = $('#sq');
+    const draw = () => {
+      const s = inp.value.trim().toLowerCase();
+      try { history.replaceState(null, '', location.href.split('#')[0] + '#/search' + (s ? '?q=' + encodeURIComponent(inp.value.trim()) : '')); } catch (e) { /* keep the address as is */ }
+      if (s.length < 2) { box.innerHTML = '<p class="muted">พิมพ์อย่างน้อย 2 ตัวอักษร</p>'; return; }
+      const hit = (...v) => v.filter(Boolean).join(' ').toLowerCase().includes(s);
+      const rows = [
+        ...Store.list.filter((x) => hit(x.doc_no, x.item, x.building, x.room, x.place, x.requester_name, x.symptom)).map((x) => [`#/r/${x.id}`, 'wrench', 'แจ้งซ่อม', `${x.doc_no || 'ร่าง'} · ${x.item || ''}`, ST[x.status] ? ST[x.status][0] : '']),
+        ...(window.Svc && Svc.loaded ? Svc.list : []).filter((x) => hit(x.doc_no, x.title, x.requester_name)).map((x) => [`#/svc/r/${x.id}`, 'calendar-check', 'ห้องประชุม', `${x.doc_no || 'ร่าง'} · ${x.title || ''}`, '']),
+        ...(window.Veh && Veh.loaded ? Veh.list : []).filter((x) => hit(x.doc_no, x.destination, x.purpose, x.requester_name)).map((x) => [`#/veh/r/${x.id}`, 'car-front', 'ขอใช้รถ', `${x.doc_no || 'ร่าง'} · ${x.destination || ''}`, '']),
+      ];
+      box.innerHTML = rows.length ? rows.slice(0, 60).map(([h, ic, m, t, st]) => `<a class="hm-row" href="${esc(h)}"><span class="hm-mod">${icon(ic, 'i16')}${esc(m)}</span><span class="grow">${esc(t)}</span>${st ? `<span class="badge b-neutral">${esc(st)}</span>` : ''}</a>`).join('')
+        + (rows.length > 60 ? `<p class="muted small">แสดง 60 จาก ${rows.length} รายการ · พิมพ์ให้ละเอียดขึ้น</p>` : '') : UI.empty('ไม่พบรายการ', 'search-x');
+      UI.refreshIcons();
+    };
+    let tm; inp.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(draw, 200); });
+    draw(); inp.focus();
+  }
+  /* ฉัน: own account, roles, notifications, two-step sign-in, sign out */
+  function mePage() {
+    const RL = { approver: 'ผู้อนุมัติงานซ่อม', technician: 'ช่าง', storekeeper: 'เจ้าหน้าที่พัสดุ', bhead: 'หัวหน้าอาคาร/งาน', admin: 'ผู้ดูแลระบบ TK-ONE' };
+    const VR = { head: 'หัวหน้าหน่วยงาน', officer: 'เจ้าหน้าที่ยานพาหนะ', deputy: 'รองผู้อำนวยการ', director: 'ผู้อำนวยการ', admin: 'ผู้ดูแล' };
+    const SR = { staff: 'เจ้าหน้าที่ฝ่าย', lead: 'หัวหน้าฝ่าย', approver: 'ผู้อนุมัติ', override: 'อนุมัติข้ามเงื่อนไข' };
+    const roles = [...new Set([...Store.roles].map((r) => RL[r] || r)
+      .concat(window.Veh && Veh.loaded ? Veh.myRoles.map((r) => 'ขอใช้รถ: ' + (VR[r] || r)) : [])
+      .concat(window.Svc && Svc.loaded ? Svc.myRoles.map((r) => 'ห้องประชุม: ' + (SR[r.role] || r.role || '')) : []))];
+    const p = Store.profile;
+    setPage('ฉัน', `<div class="card"><div class="card-body me-card"><span class="me-av">${esc((p.name || p.email || '?').trim().charAt(0))}</span>
+      <div class="grow"><h2>${esc(p.name || '')}</h2><p class="muted">${esc(p.email || '')}</p></div></div></div>
+      <div class="card"><div class="card-head"><h3>${icon('shield-check')} บทบาทในระบบ</h3></div><div class="card-body">
+        ${roles.length ? `<div class="chips">${roles.map((r) => `<span class="badge b-info">${esc(r)}</span>`).join(' ')}</div>` : '<p class="muted">ผู้ใช้ทั่วไป · แจ้งซ่อม จองห้อง ขอใช้รถได้</p>'}</div></div>
+      ${window.Push ? Push.slot() : ''}
+      <div class="card"><div class="card-head"><h3>${icon('key-round')} การยืนยันสองขั้นตอน</h3></div><div class="card-body" id="me-mfa"><p class="muted">กำลังตรวจ…</p></div></div>
+      <div class="card"><div class="card-body me-acts"><a class="btn secondary" href="../Student-Affairs---Thk/">${icon('external-link')}ไปที่ Student Life</a>
+        <button type="button" class="btn accent" data-action="logout">${icon('log-out')}ออกจากระบบ</button></div></div>`);
+    sb.auth.mfa.listFactors().then(({ data }) => {
+      const el = $('#me-mfa'); if (!el) return;
+      const on = data && (data.totp || []).some((f) => f.status === 'verified');
+      el.innerHTML = on ? `<p>${icon('circle-check', 'i16')} เปิดแล้ว (แอปยืนยันตัวตน)</p>` : '<p class="muted">ยังไม่เปิด · ผู้ดูแลระบบต้องเปิดเมื่อเข้าระบบ</p>';
+      UI.refreshIcons();
+    }).catch(() => { const el = $('#me-mfa'); if (el) el.innerHTML = '<p class="muted">ตรวจไม่ได้</p>'; });
+    if (window.Push) Push.fillAll($('#content'));
+  }
+
   function render() {
     const h = location.hash.replace(/^#\/?/, ''), [path, qs] = h.split('?'), q = new URLSearchParams(qs || '');
     route = h;
@@ -1255,6 +1349,8 @@
     if (path === 'roles') return rolesPage();
     if (path === 'inv') return invPage(q);
     if (path === 'board') return board();
+    if (path === 'search') return searchPage(q);
+    if (path === 'me') return mePage();
     // ขอใช้รถโรงเรียน (js/veh.js)
     if ((path === 'veh' || path.startsWith('veh/')) && window.Veh) return Veh.route(path.slice(4), q);
     // จองห้องประชุม (js/svc.js)
