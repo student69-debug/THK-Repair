@@ -88,7 +88,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210o` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210p` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
@@ -650,3 +650,14 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
   month / weekday / day type in calendar order. The 60 s refresh in repair.js no longer redraws `#/report…`.
 - Checked headless (fake database computing the same pivot / paging) at 375 / 768 / 1280: no JS error, nothing wider than the screen, pager 1–25 → 26–50,
   `<b>` / `<i>` in made-up data shown as text.
+
+## Round 22 (11 Dec 2026, ?v=20261210p): หัวหน้างานโสตทัศนศึกษา sets up the loan equipment
+
+- Owner: "เพิ่มสิทธิ์ nontachai@thk.ac.th ตั้งค่าห้องประชุมได้เฉพาะ อุปกรณ์ที่ให้ยืม (ไม่เกี่ยวกับคลังพัสดุ) และเป็น เจ้าหน้าที่, หัวหน้าฝ่ายงานโสตทัศนศึกษา และสิทธิ์ อนุมัติห้องได้ เท่านั้น".
+- **Migration `20261211160000_svc_av_lead_equipment.sql`** (applied as svc_av_lead_equipment): svc_roles for that account = av staff, av lead, '*' approver
+  (by_name 'ตั้งค่าโดยระบบ (คำสั่งเจ้าของระบบ)'; the account is Student Life role teacher, no repair / vehicle role). `svc_admin_equipment` now allows
+  `private.svc_admin()` **or `private.svc_has('lead', 'av')`** — a rule by role, not by e-mail, so any future หัวหน้างานโสตทัศนศึกษา gets it.
+  Rooms, people / roles, booking rules, system switches stay TK-ONE admin only. Rolled-back test 8 / 8 PASS (roles present; not svc_admin; add + edit equipment ok;
+  room / roles / rules / tk switches refused; a plain teacher refused on equipment).
+- **Site:** svc.js `S.canSettings()` (admin or av lead) opens `#/svc/admin`; `eqOnly()` (av lead, not admin) = one tab "อุปกรณ์ที่ให้ยืม" whatever `?tab=` says;
+  sidebar link reads "อุปกรณ์ที่ให้ยืม" for them (repair.js nav), the ตั้งค่า button on the room pages too. Checked headless at 375 / 768 / 1280.

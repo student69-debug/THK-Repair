@@ -28,6 +28,9 @@
   const has = (role, unit) => S.myRoles.some((r) => r.role === role && (unit == null || r.unit === unit));
   const myUnits = () => [...new Set(S.myRoles.filter((r) => r.role === 'staff' || r.role === 'lead').map((r) => r.unit))];
   const approver = () => isAdmin() || has('approver');
+  // หัวหน้างานโสตทัศนศึกษา (lead of unit av) may set up the loan equipment only (owner, 11 Dec 2026); the database checks the same in svc_admin_equipment
+  const eqOnly = () => !isAdmin() && has('lead', 'av');
+  S.canSettings = () => isAdmin() || has('lead', 'av');
   const leadText = () => (Number(S.rules.min_days_ahead) > 0 ? `จองได้ล่วงหน้า ${S.rules.min_days_ahead}–${S.rules.max_days_ahead} วัน` : `จองได้ตั้งแต่วันนี้ ถึง ${S.rules.max_days_ahead} วันข้างหน้า`);
   const bkkDate = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date(iso));
   const bkkTime = (iso) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
@@ -91,7 +94,7 @@
     if (sub.startsWith('edit/')) { const b = S.list.find((x) => x.id === sub.slice(5) && x.requester_id === me()); return b ? form(b) : detail(sub.slice(5)); }
     if (sub.startsWith('r/')) return detail(sub.slice(2));
     if (sub === 'cal') return calendar(q);
-    if (sub === 'admin') return isAdmin() ? admin(q) : listPage('mine');
+    if (sub === 'admin') return S.canSettings() ? admin(q) : listPage('mine');
     return listPage(sub);
   };
 
@@ -111,7 +114,7 @@
     if (sub === 'inbox') { title = 'รอฉันดำเนินการ (ให้ความเห็น / อนุมัติ)'; list = wait; }
     if (sub === 'all') { title = 'คำขอที่ฉันเห็นทั้งหมด'; list = S.list.filter((b) => b.status !== 'draft' || b.requester_id === me()); }
     T().setPage('จองห้องประชุม', `<div class="page-head acts-only"><div class="actions"><a class="btn primary" href="#/svc/new">${icon('plus')}จองห้องประชุม</a>
-        <a class="btn blue" href="#/svc">${icon('layout-dashboard')}ภาพรวมห้อง</a><a class="btn green" href="#/svc/cal">${icon('calendar-days')}ปฏิทินรายสัปดาห์</a>${isAdmin() ? `<a class="btn amber" href="#/svc/admin">${icon('settings')}ตั้งค่า</a>` : ''}</div></div>
+        <a class="btn blue" href="#/svc">${icon('layout-dashboard')}ภาพรวมห้อง</a><a class="btn green" href="#/svc/cal">${icon('calendar-days')}ปฏิทินรายสัปดาห์</a>${S.canSettings() ? `<a class="btn amber" href="#/svc/admin">${icon('settings')}ตั้งค่า</a>` : ''}</div></div>
       <div class="notice info">${icon('info', 'i16')}<span>${esc(leadText())} · ครูและบุคลากรเท่านั้น · ห้องเดียวกันจองซ้อนเวลาไม่ได้ · ระบบตรวจห้อง อุปกรณ์ และบุคลากรก่อนเสนออนุมัติ</span></div>
       <div class="cards-row">${cards.join('')}</div>
       <div class="tabs">${[['mine', 'คำขอของฉัน'], ['inbox', 'รอฉันดำเนินการ'], ['all', 'ทั้งหมดที่ฉันเห็น']].map(([k, l]) => `<button type="button" class="tab ${sub === k ? 'active' : ''}" data-href="#/svc/${k}">${esc(l)}</button>`).join('')}</div>
@@ -452,8 +455,8 @@
 
   /* ---- admin: rooms, equipment, people, rules ---- */
   async function admin(q) {
-    const tab = q.get('tab') || 'rooms';
-    const tabs = `<div class="tabs">${[['rooms', 'ห้อง/สถานที่'], ['equipment', 'อุปกรณ์'], ['people', 'ผู้รับผิดชอบ'], ['rules', 'เงื่อนไขการจอง']].map(([k, l]) => `<button type="button" class="tab ${tab === k ? 'active' : ''}" data-href="#/svc/admin?tab=${k}">${esc(l)}</button>`).join('')}</div>`;
+    const tab = eqOnly() ? 'equipment' : q.get('tab') || 'rooms';
+    const tabs = `<div class="tabs">${(eqOnly() ? [['equipment', 'อุปกรณ์ที่ให้ยืม']] : [['rooms', 'ห้อง/สถานที่'], ['equipment', 'อุปกรณ์'], ['people', 'ผู้รับผิดชอบ'], ['rules', 'เงื่อนไขการจอง']]).map(([k, l]) => `<button type="button" class="tab ${tab === k ? 'active' : ''}" data-href="#/svc/admin?tab=${k}">${esc(l)}</button>`).join('')}</div>`;
     let html = '';
     if (tab === 'rooms') {
       html = `<div class="card"><div class="card-head"><h3>ห้อง / สถานที่ที่จองได้</h3><button class="btn primary sm" data-room="">${icon('plus', 'i16')}เพิ่ม</button></div><div class="card-body"><div class="tbl-wrap"><table class="tbl" data-no-page>
