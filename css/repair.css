@@ -319,3 +319,11 @@ i.lg.wait{background:#fcd9a0;border:1px solid #f0b45a}i.lg.mine{background:#fff;
 @media (prefers-reduced-motion:reduce){.dot-loader span{animation:none;opacity:.8}}
 /* vehicle form: the two หมายเหตุ lines sit at the bottom of the A4 page (owner, 11 Dec 2026: "เลื่อนบรรทัดหมายเหตุ 2 ข้อลงมาอีก มันสูงเกินไป") */
 @media print{.rq2.vq{display:flex;flex-direction:column;min-height:268mm}.rq2.vq .foot{margin-top:auto;padding-top:14px}}
+
+/* ---- รายงานข้อมูล (round 21) ---- */
+.rpt-range{flex-wrap:wrap;align-items:flex-end;gap:10px}
+.rpt-pv-ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:10px}
+.rpt-pv-ctl .field{min-width:150px;flex:1 1 150px}
+.tbl th.n,.tbl td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tbl.rpt-pv tfoot td,.tbl.rpt-pv tr.tot td{font-weight:600;background:var(--navy-50)}
+@media (max-width:640px){.rpt-pv-ctl .field,.rpt-range .field{flex:1 1 100%;min-width:0}.rpt-pv-ctl .btn{width:100%}}

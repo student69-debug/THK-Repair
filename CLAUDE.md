@@ -88,7 +88,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210m` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210n` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
@@ -606,3 +606,30 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
   Testing note: `history.replaceState` with a relative `#/…` URL throws under the harness's `<base href>` — use `location.href.split('#')[0] + '#/…'`.
 - **Round 20b (?v=20261210m, owner: "ลบส่วนการ์ดบริการที่ไม่ใช้ออกเลย"):** the unused "บริการ" tile code (`tile` / `tiles` in home()) and its CSS
   (`.hm-tile*`, `.hm-tiles`, plus the old `.hm-hero` / `.hm-acts` / `.hm-btn` / `.hm-date` from round 9) are deleted from repair.js, repair.css, theme.css.
+
+## Round 21 (11 Dec 2026, ?v=20261210n): procurement jobs close in two steps + รายงานข้อมูล (data tables / pivot)
+
+- Owner: for จัดซื้อ-จ้าง jobs the technician's result (work note, result, materials) must NOT finish the job — it stays จัดซื้อ-จ้าง until the
+  technician comes back after the purchase / hire and sets ซ่อมเสร็จ or จัดซื้อจัดจ้างเสร็จแล้ว. Plus data tables / pivot for 1 repair (budget for spare parts
+  and procurement), 2 vehicles (use statistics, allowance on public holidays + Sat / Sun), 3 meeting rooms (use, plan maintenance in free time) —
+  **visible only to the system admin and the deputy director**.
+- **Migration `20261211120000_repair_proc_close_reports.sql`** (applied as repair_proc_close_reports; rolled-back test 16 / 16 PASS):
+  repair_requests + `proc_rec_at`, `proc_close` (fixed | procured). repair_action `done` while waiting_procurement keeps the status, sets proc_rec_at,
+  log 'proc_record', notice "บันทึกผลแล้ว · รอจัดซื้อ-จ้างเสร็จ" (it can be recorded again = edited); `wait` clears both; new action **`proc_close`** {close, note}
+  (needs the record; assigned technician or an approver / admin) → completed, done_at = now(), requester + approver told.
+  Reports: `private.tk_report_ok()` = staff and (repair admin at aal2, veh admin, or veh **deputy**); `tk_report_access()` (bool for the menu),
+  `tk_report_repair(from, to)` (by submitted_at; cost, materials value / count, proc kind = wait_note before ':', proc_close), `tk_report_veh(from, to)`
+  ({rows: trips overlapping, no drafts; holidays}), `tk_report_svc(from, to)` ({rows, rooms}); range ≤ 731 days; `private.tk_holidays` (day, name; RLS, no grants)
+  written by `tk_set_holidays(jsonb)` (same access, replaces all, ≤ 400). All definer, search_path '', no anon. Names are in the rows (who asked / drove) —
+  only these roles get them.
+- **Site:** repair.js detail: in จัดซื้อ-จ้าง the head-approved job shows "บันทึกผลการดำเนินงาน" (then "แก้ไขผลการดำเนินงาน", prefilled) and, once recorded,
+  "อัปเดตสถานะ: จัดซื้อ-จ้างเสร็จ / ซ่อมเสร็จ" (dialog: the two choices + note); กลับมาซ่อมต่อ only before the record; badge "บันทึกผลแล้ว · รอจัดซื้อ-จ้างเสร็จ";
+  `PCLOSE` labels. **js/report.js** (`window.Rep`, loaded before repair.js) = `#/report?t=repair|veh|svc` (menu group รายงานข้อมูล + home tile, only when
+  `Store.reportOk`, from tk_report_access at boot): date range (default fiscal year from 1 Oct; chips ปีงบประมาณนี้ / เดือนนี้ / 12 เดือนล่าสุด / 90 วันข้างหน้า for rooms),
+  pastel number cards, a pivot (row / column / value selects: count or sum; totals; CSV) and a data table (search over all columns, redrawn + re-paged; CSV of all rows).
+  Repair: scope จัดซื้อ-จ้าง only / all; cost, materials. Vehicles: trips split per day as วันทำการ / เสาร์-อาทิตย์ / วันหยุดนักขัตฤกษ์, allowance table per driver
+  (weekend / holiday days + dates), holiday list editor (textarea "YYYY-MM-DD ชื่อ", button to add the fixed-date holidays of the years in range — **moving holidays
+  (Buddhist days, Songkran substitutes…) must be typed in by the admin each year**). Rooms: hours per room per day / month, longest free weekday runs per room
+  (from today) for maintenance. Data cached 60 s per range.
+- Checked headless (fake database) at 375 / 768 / 1280: the three report pages, the pclose and record dialogs — no JS error, nothing wider than the screen;
+  `<b>` / `<i>` in made-up data shows as text. Read-only catalog check of the new functions OK. **Not tried with real accounts / real data.**

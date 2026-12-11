@@ -142,7 +142,8 @@
   // a <select> of a list; a saved value that is no longer in the list stays as its own option so nothing is lost
   const opts = (list, cur) => `<option value="">— เลือก —</option>${(cur && !list.includes(cur) ? [cur, ...list] : list).map((o) => `<option value="${esc(o)}" ${o === cur ? 'selected' : ''}>${esc(o)}</option>`).join('')}`;
   const RES = { fixed: 'ซ่อมเสร็จใช้งานได้', partial: 'ซ่อมได้บางส่วน', not_fixed: 'ซ่อมไม่ได้' };
-  const ACT = { draft: 'บันทึกร่าง', submit: 'ส่งคำร้อง', approve: 'อนุมัติ', reject: 'ไม่อนุมัติ', assign: 'มอบหมายช่าง', start: 'เริ่มดำเนินการ', wait: 'ส่งจัดซื้อ-จ้าง (ช่างภายในซ่อมไม่ได้)', resume: 'กลับมาซ่อมต่อ', proc_head_ok: 'หัวหน้าอาคาร/งาน เห็นชอบจัดซื้อ-จ้าง', proc_head_no: 'หัวหน้าอาคาร/งาน ไม่เห็นชอบจัดซื้อ-จ้าง', done: 'บันทึกผลการซ่อม', cancel: 'ยกเลิก' };
+  const PCLOSE = { fixed: 'ซ่อมเสร็จ', procured: 'จัดซื้อจัดจ้างเสร็จแล้ว' };
+  const ACT = { draft: 'บันทึกร่าง', submit: 'ส่งคำร้อง', approve: 'อนุมัติ', reject: 'ไม่อนุมัติ', assign: 'มอบหมายช่าง', start: 'เริ่มดำเนินการ', wait: 'ส่งจัดซื้อ-จ้าง (ช่างภายในซ่อมไม่ได้)', resume: 'กลับมาซ่อมต่อ', proc_head_ok: 'หัวหน้าอาคาร/งาน เห็นชอบจัดซื้อ-จ้าง', proc_head_no: 'หัวหน้าอาคาร/งาน ไม่เห็นชอบจัดซื้อ-จ้าง', proc_record: 'บันทึกผลการดำเนินงาน (รอจัดซื้อ-จ้างเสร็จ)', proc_close: 'ปิดงานจัดซื้อ-จ้าง', done: 'บันทึกผลการซ่อม', cancel: 'ยกเลิก' };
   const badge = (s) => `<span class="badge ${(ST[s] || ['', 'b-neutral'])[1]}">${esc((ST[s] || [s])[0])}</span>`;
   const catText = (c) => (CAT[c] || [c])[0];
   const me = () => (Store.profile ? Store.profile.id : '');
@@ -185,6 +186,7 @@
         + a('veh/inbox', 'inbox', window.Veh && Veh.loaded && Veh.waiting().length ? `รอฉันดำเนินการ (${Veh.waiting().length})` : 'รอฉันดำเนินการ')
         + (window.Veh && Veh.loaded && (Store.isAdmin() || Veh.myRoles.includes('admin')) ? a('veh/admin', 'settings-2', 'ตั้งค่ารถ') : ''))
       + grp('store', 'package', 'คลังพัสดุ', Store.staff() ? a('inv', 'boxes', 'รายการพัสดุ') : '')
+      + grp('rep', 'table-2', 'รายงานข้อมูล', Store.reportOk ? a('report?t=repair', 'clipboard-list', 'งานแจ้งซ่อม · งบประมาณ') + a('report?t=veh', 'car', 'การใช้รถ · เบี้ยเลี้ยง') + a('report?t=svc', 'calendar-range', 'ห้องประชุม · แผนบำรุงรักษา') : '')
       + grp('sys', 'settings', 'ระบบ', Store.isAdmin() ? a('sys', 'sliders-horizontal', 'จัดการระบบ') + a('roles', 'users', 'ผู้ใช้และสิทธิ์') : '');
     // phones: floating pill bar like the reference; the full menu stays behind "เมนู"
     const bn = $('#bnav');
@@ -404,6 +406,7 @@
       Store.has('technician') ? app('a2', 'hammer', 'งานของช่าง', '#/work', L.filter((x) => x.assign_to === me() && ['assigned', 'in_progress'].includes(x.status)).length) : '',
       Store.staff() ? app('a4', 'package', 'คลังพัสดุ', '#/inv', low.length) : '',
       Store.isAdmin() ? app('a8', 'sliders-horizontal', 'จัดการระบบ', '#/sys') : '',
+      Store.reportOk ? app('a2', 'table-2', 'รายงานข้อมูล', '#/report?t=repair') : '',
     ].join('');
     setPage('TK-ONE SERVICE', `<section class="hm-hi"><p>${esc(hello)}</p><h2>${esc(Store.profile.name || Store.profile.email || '')}</h2><p class="muted">${esc(hi)}</p></section>
       <button type="button" class="hm-notif" data-action="bell"><span><b>แจ้งเตือนใหม่ <span class="hm-notif-n">0</span> รายการ</b><small>กดเพื่อดูรายการใหม่</small></span><span class="hm-notif-ic">${icon('bell')}</span></button>
@@ -590,7 +593,10 @@
     // ช่างภายในซ่อมไม่ได้ → จัดซื้อ-จ้าง → (ของมา / ผู้รับจ้างเสร็จ) กลับมาซ่อมต่อ หรือบันทึกผล
     if (['assigned', 'in_progress'].includes(x.status) && procOk(x)) btns.push(b('wait', 'ซ่อมไม่ได้ · ส่งจัดซื้อ-จ้าง', 'ghost', 'shopping-cart'));
     if (canHead(x)) btns.push(b('head', 'ลงนาม (หัวหน้าอาคาร/งาน)', 'primary', 'signature'));
-    if (x.status === 'waiting_procurement' && procOk(x)) btns.push(b('resume', 'กลับมาซ่อมต่อ', 'secondary', 'play'), ...(x.proc_head_ok === true ? [b('done', 'บันทึกผล (จัดซื้อ-จ้างเสร็จ)', 'primary', 'circle-check')] : []));
+    // จัดซื้อ-จ้าง (owner, 11 Dec 2026): the result is recorded first and the job STAYS in จัดซื้อ-จ้าง; later the technician closes it as ซ่อมเสร็จ / จัดซื้อจัดจ้างเสร็จแล้ว
+    if (x.status === 'waiting_procurement' && procOk(x)) btns.push(...(x.proc_rec_at ? [] : [b('resume', 'กลับมาซ่อมต่อ', 'secondary', 'play')]),
+      ...(x.proc_head_ok === true ? [b('done', x.proc_rec_at ? 'แก้ไขผลการดำเนินงาน' : 'บันทึกผลการดำเนินงาน', x.proc_rec_at ? 'secondary' : 'primary', 'clipboard-pen')] : []),
+      ...(x.proc_rec_at ? [b('pclose', 'อัปเดตสถานะ: จัดซื้อ-จ้างเสร็จ / ซ่อมเสร็จ', 'primary', 'circle-check')] : []));
     if ((x.requester_id === me() && ['draft', 'pending_approval'].includes(x.status)) || (Store.has('admin') && !['completed', 'cancelled'].includes(x.status))) btns.push(b('cancel', 'ยกเลิกคำร้อง', 'ghost', 'ban'));
     if (x.status !== 'draft') btns.push(b('print', 'พิมพ์ / PDF', 'secondary', 'printer'));
     const jobInv = Store.staff() && !['draft', 'pending_approval', 'rejected', 'cancelled'].includes(x.status);
@@ -605,6 +611,8 @@
         ${kv('ช่างผู้รับผิดชอบ', x.assign_name ? esc(x.assign_name) + ` <span class="muted small">(มอบหมายโดย ${esc(x.assign_by_name || '')})</span>` : '')}
         ${kv('จัดซื้อ-จ้าง', esc(x.wait_note || ''))}
         ${x.status === 'waiting_procurement' && !x.proc_head_at ? kv('หัวหน้าอาคาร/งาน', `<span class="badge b-warning">รอลงนามเห็นชอบ</span> ${esc(x.building_head || '')}<div class="muted small">บันทึกผลได้หลังหัวหน้าอาคาร/งานเห็นชอบ</div>`) : ''}
+        ${x.status === 'waiting_procurement' && x.proc_rec_at ? kv('สถานะงาน', `<span class="badge b-info">บันทึกผลแล้ว · รอจัดซื้อ-จ้างเสร็จ</span> <span class="muted small">${fmtDate(x.proc_rec_at, true)}</span>`) : ''}
+        ${x.proc_close ? kv('ปิดงานจัดซื้อ-จ้าง', `<span class="badge b-success">${esc(PCLOSE[x.proc_close] || '')}</span>${x.done_at ? ` <span class="muted small">${fmtDate(x.done_at, true)}</span>` : ''}`) : ''}
         ${x.proc_head_at ? kv('หัวหน้าอาคาร/งาน', `${x.proc_head_ok ? '<span class="badge b-success">เห็นชอบจัดซื้อ-จ้าง</span>' : '<span class="badge b-danger">ไม่เห็นชอบ</span>'} ${esc(x.proc_head_name || '')} · ${fmtDate(x.proc_head_at, true)}${x.proc_head_note ? '<br>' + esc(x.proc_head_note) : ''}`) : ''}
         ${kv('การดำเนินงาน', esc(x.work_note || ''))}${kv('ผลการซ่อม', esc(RES[x.result] || ''))}
         ${kv('วัสดุที่ใช้', (x.materials || []).map((m) => esc(`${m.name} ${m.qty} ${m.unit}${Number(m.cost) ? ' · ' + Number(m.cost).toLocaleString('th-TH') + ' บาท' : ''}`)).join('<br>'))}
@@ -680,17 +688,26 @@
         const pad = a === 'approve' ? signPad(d.form) : null;
         return;
       }
+      if (a === 'pclose') {
+        UI.dialog({ title: 'อัปเดตสถานะงานจัดซื้อ-จ้าง ' + x.doc_no, submitLabel: 'ปิดงาน', submitClass: 'primary',
+          body: `<div class="notice info">ผลการดำเนินงานบันทึกไว้แล้ว · ปิดงานเมื่อการจัดซื้อ-จ้างเสร็จและซ่อมเรียบร้อย</div>
+            <div class="field full"><label>สถานะ <span class="req">*</span></label><div class="chips"><label class="chip"><input type="radio" name="close" value="procured" required> จัดซื้อจัดจ้างเสร็จแล้ว</label><label class="chip"><input type="radio" name="close" value="fixed"> ซ่อมเสร็จ</label></div></div>
+            <div class="field full"><label>หมายเหตุ (ไม่บังคับ)</label><textarea class="input" name="note" rows="2" maxlength="1000"></textarea></div>`,
+          onSubmit: async (v) => { await Store.act(x.id, 'proc_close', { close: v.close, note: v.note || '' }); await after('ปิดงานแล้ว · ' + PCLOSE[v.close]); } });
+        return;
+      }
       if (a === 'done') {
-        let after_photos = [];
+        const rec = x.status === 'waiting_procurement';
+        let after_photos = rec && x.proc_rec_at ? [...(x.after_photos || [])] : [];
         // what was withdrawn from the store for this job (minus returns) fills the materials list; free rows can be added
         let used = [];
         try { used = jobUsage(await Store.moves({ request: x.id, limit: 500 })); } catch (e) { /* the store may not be installed yet: free rows only */ }
         const r2 = (v) => String(Math.round(v * 100) / 100);
         const total = used.reduce((s, u) => s + u.value, 0);
         const row = (m = {}) => `<div class="row"><input class="input" data-k="name" maxlength="100" placeholder="วัสดุ" value="${esc(m.name || '')}"><input class="input" data-k="qty" inputmode="decimal" placeholder="จำนวน" value="${esc(m.qty || '')}"><input class="input" data-k="unit" maxlength="20" placeholder="หน่วย" value="${esc(m.unit || '')}"><input class="input" data-k="cost" inputmode="decimal" placeholder="บาท" value="${esc(m.cost || '')}"><button type="button" class="btn ghost sm" data-rmrow aria-label="ลบแถว">✕</button></div>`;
-        const rows0 = used.length ? used.map((u) => row({ name: (u.it ? u.it.name : 'พัสดุ').slice(0, 100), qty: r2(u.qty), unit: u.it ? u.it.unit : '', cost: u.value.toFixed(2) })).join('') : row();
-        const d = UI.dialog({ title: 'บันทึกผลการซ่อม ' + x.doc_no, size: 'lg', submitLabel: 'บันทึกผลและปิดงาน',
-          body: `<div class="form-grid">
+        const rows0 = rec && x.proc_rec_at && (x.materials || []).length ? x.materials.map((m) => row({ name: m.name, qty: String(m.qty), unit: m.unit, cost: String(m.cost) })).join('') : used.length ? used.map((u) => row({ name: (u.it ? u.it.name : 'พัสดุ').slice(0, 100), qty: r2(u.qty), unit: u.it ? u.it.unit : '', cost: u.value.toFixed(2) })).join('') : row();
+        const d = UI.dialog({ title: (rec ? 'บันทึกผลการดำเนินงาน ' : 'บันทึกผลการซ่อม ') + x.doc_no, size: 'lg', submitLabel: rec ? 'บันทึกผล (งานยังอยู่ในจัดซื้อ-จ้าง)' : 'บันทึกผลและปิดงาน',
+          body: `${rec ? '<div class="notice info">งานจัดซื้อ-จ้าง: บันทึกผลแล้วงานยังอยู่ในสถานะจัดซื้อ-จ้าง · เมื่อจัดซื้อ-จ้างเสร็จ กด "อัปเดตสถานะ" เพื่อปิดงาน</div>' : ''}<div class="form-grid">
             <div class="field full"><label>รายละเอียดการดำเนินงาน <span class="req">*</span></label><textarea class="input" name="work_note" rows="3" maxlength="2000" required minlength="3"></textarea></div>
             <div class="field"><label>ผลการซ่อม <span class="req">*</span></label><select class="select" name="result" required><option value="">— เลือก —</option>${Object.entries(RES).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
             <div class="field"><label>ค่าใช้จ่ายจริง (บาท)</label><input class="input" name="cost" inputmode="decimal" pattern="[0-9]{1,8}(\\.[0-9]{1,2})?" value="${total > 0 ? total.toFixed(2) : ''}"></div>
@@ -703,8 +720,9 @@
             if (mats.some((m) => (m.qty && !/^\d{1,7}(\.\d{1,2})?$/.test(m.qty)) || (m.cost && !/^\d{1,9}(\.\d{1,2})?$/.test(m.cost)))) throw new Error('จำนวน / ราคาวัสดุเป็นตัวเลขเท่านั้น');
             const sign = await Store.upload(x.id, 'sign-done', await pad.blob());
             await Store.act(x.id, 'done', { work_note: v.work_note, result: v.result, cost: v.cost || '', materials: mats.map((m) => ({ name: m.name, qty: m.qty || '0', unit: m.unit, cost: m.cost || '0' })), after_photos, sign });
-            return after('บันทึกผลการซ่อมแล้ว งานเสร็จสิ้น');
+            return after(rec ? 'บันทึกผลแล้ว · งานยังอยู่ในจัดซื้อ-จ้าง' : 'บันทึกผลการซ่อมแล้ว งานเสร็จสิ้น');
           } });
+        if (rec && x.proc_rec_at) { d.form.work_note.value = x.work_note || ''; d.form.result.value = x.result || ''; if (x.cost != null) d.form.cost.value = String(x.cost); }
         const pad = signPad(d.form), box = d.form.querySelector('#mat');
         const bindRows = () => box.querySelectorAll('[data-rmrow]').forEach((bt) => { bt.onclick = () => { if (box.children.length > 1) bt.parentElement.remove(); }; });
         bindRows();
@@ -1342,6 +1360,7 @@
     if (path === 'board') return board();
     if (path === 'search') return searchPage(q);
     if (path === 'me') return mePage();
+    if (path === 'report' && window.Rep) return Rep.page(q);
     // ขอใช้รถโรงเรียน (js/veh.js)
     if ((path === 'veh' || path.startsWith('veh/')) && window.Veh) return Veh.route(path.slice(4), q);
     // จองห้องประชุม (js/svc.js)
@@ -1482,7 +1501,9 @@
       // the store list only for people with a repair role; a failure (e.g. before the inventory migration) leaves it empty
       await Promise.all([Store.load(), Store.staff() ? Store.loadItems().catch(() => { Store.items = []; }) : null,
         window.Svc ? Svc.init().then(() => Svc.loadList()).catch(() => { /* the module may be unavailable: the rest works */ }) : null,
-        window.Veh ? Veh.init().then(() => Veh.loadList()).catch(() => { /* same for vehicles */ }) : null]);
+        window.Veh ? Veh.init().then(() => Veh.loadList()).catch(() => { /* same for vehicles */ }) : null,
+        // รายงานข้อมูล: TK-ONE admins (two-step sign-in) and deputy directors only — the database decides (tk_report_access)
+        sb.rpc('tk_report_access').then(({ data }) => { Store.reportOk = data === true; }, () => { Store.reportOk = false; })]);
       $('#gate').hidden = true; document.querySelector('.shell').hidden = false;
       if (ls.get('tk-nav-mini') === '1') document.querySelector('.shell').classList.add('nav-mini');
       $('#user-name').textContent = Store.profile.name;
@@ -1552,7 +1573,7 @@
   }, 60000);
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
   // shared with js/svc.js (จองห้องประชุม)
-  window.TK = { Store, setPage, me, DEPTS, render, signPad, signField, trimSignImg, donut, kpiHead, monthGrid, thMonth, addMonth, monthRange: monthDays, PAL, calOnce };
+  window.TK = { Store, setPage, me, DEPTS, render, CAT, ST, RES, PCLOSE, URG, signPad, signField, trimSignImg, donut, kpiHead, monthGrid, thMonth, addMonth, monthRange: monthDays, PAL, calOnce };
   window.Repair = { _test: { waitsOnMe, CAT, ST, parseInv, jobUsage, isLow, formHtml, pdfName, HEAD_BUILDING } };
   boot();
 })();
