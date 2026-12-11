@@ -564,3 +564,12 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
 - Owner (phone screenshot of the plain "TK-ONE SERVICE / กำลังโหลด…" card + the GeneralAffairs logo): put the logo on the loading screen and a dot loader.
 - index.html `#gate` first paint = `.boot-card`: `img/logo-full.png` (whole logo, 180 px), TK-ONE SERVICE, `.dot-loader` (three dots teal / blue / gold bouncing,
   CSS only, stopped by prefers-reduced-motion), กำลังโหลด…; css in repair.css. Replaced as soon as boot draws the sign-in / app. Checked 375 / 768 / 1280 (screenshots).
+
+## Round 19 (11 Dec 2026): vehicle deputy = an executive account
+
+- Owner: "เพิ่ม email krongphong230926@gmail.com เข้าฐานข้อมูล และตั้งเป็นสิทธิ์รองผู้อำนวยการในงานขอใช้รถ". The account already existed (Student Life role **executive**).
+  Added veh_roles `deputy` (by_name 'ตั้งค่าโดยระบบ (คำสั่งเจ้าของระบบ)'); the earlier deputy row stays → **2 deputies** (either may sign; the owner may remove one on ตั้งค่ารถ).
+- Executives are read-only everywhere through `private.readonly_guard` (fires inside veh_action too), so the deputy step would have been refused.
+  Migration `20261211090000_veh_deputy_executive.sql` (applied as veh_deputy_executive): exception like ปค.03 / sv_room_checks — an executive may
+  UPDATE veh_requests and DELETE veh_holds only while holding the veh `deputy` role (veh_action still checks the step; no direct write grants).
+  Rolled-back test 7 / 7 PASS (refused before the role; allowed with it; veh_holds insert and other tables still refused; not a veh admin). No site change.
